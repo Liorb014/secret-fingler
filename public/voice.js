@@ -3,9 +3,9 @@ const Voice = (() => {
   const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
   const peers = new Map(); // id -> {pc, audio, gain}
   let stream = null, muted = false, actx = null;
-  // Per-player volume (0 = muted, 1 = normal, up to 3 = boosted), remembered on this device.
+  // Per-player volume (0 = muted, 1 = normal, up to 2.5 = boosted), remembered on this device.
   const vols = JSON.parse(localStorage.getItem('fingler-vols') || '{}');
-  const volOf = (id) => (id in vols ? vols[id] : 1);
+  const volOf = (id) => (id in vols ? Math.min(2.5, vols[id]) : 1);
   const bar = document.getElementById('voiceBar');
 
   function ui() {
@@ -107,12 +107,12 @@ const Voice = (() => {
     const m = document.createElement('div'); m.id = 'mixModal'; m.className = 'modal';
     m.innerHTML = `<div class="panel modal-body">
       <div class="chathead"><h2>🎚️ Player volumes</h2><button class="icon" data-close>✕</button></div>
-      <p class="muted small">Only changes what you hear. 100% is normal, up to 300% for quiet players.</p>
+      <p class="muted small">Only changes what you hear. 100% is normal, up to 250% for quiet players.</p>
       ${others.length ? others.map(id => { const v = volOf(id); return `<div class="mixrow">
         <span class="cav pfp" ${avatarStyle(id)}>${avatars[id] ? '' : esc(nameOf(id)[0].toUpperCase())}</span>
         <b class="mixname">${esc(nameOf(id))}</b>
         <button class="icon ${v === 0 ? 'off' : ''}" data-mute="${id}" title="Mute">${v === 0 ? '🔇' : '🔊'}</button>
-        <input type="range" min="0" max="3" step="0.01" value="${v}" data-vol="${id}">
+        <input type="range" min="0" max="2.5" step="0.01" value="${v}" data-vol="${id}">
         <span class="mixpct" id="pct-${id}">${Math.round(v * 100)}%</span></div>`; }).join('')
       : '<p class="muted">Nobody else is in voice yet.</p>'}
     </div>`;
@@ -142,7 +142,7 @@ const Voice = (() => {
     pop.innerHTML = `<div class="chathead"><b>🔊 ${esc(name)}</b><button class="icon" data-close>✕</button></div>
       <div class="mixrow" style="border:0">
         <button class="mutebtn ${v === 0 ? 'on' : ''}" data-mute title="Mute / unmute">${v === 0 ? '🔇' : '🔊'}</button>
-        <input type="range" min="0" max="3" step="0.01" value="${v}">
+        <input type="range" min="0" max="2.5" step="0.01" value="${v}">
         <span class="mixpct">${Math.round(v * 100)}%</span></div>
       ${stream ? '' : '<p class="muted small">Join voice to hear players.</p>'}`;
     const r = anchor.getBoundingClientRect();
