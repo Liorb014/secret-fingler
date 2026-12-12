@@ -174,11 +174,21 @@ function renderLobby() {
   document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => send({ type: 'settings', settings: { [b.dataset.set]: JSON.parse(b.dataset.val) } }));
 }
 
+// Animation clock: how long since a value last changed, so re-renders don't restart animations.
+const fxClock = {};
+function since(key, val) {
+  const r = fxClock[key];
+  if (!r || r.v !== val) fxClock[key] = { v: val, t: r ? Date.now() : 0 };
+  return Date.now() - fxClock[key].t;
+}
+const anim = (ms, delay = 0) => ms < 2000 ? ` style="--d:${delay - ms}ms"` : '';
+
 function boardHtml(g) {
+  const lMs = since('loyal', g.loyalDecrees), pMs = since('plot', g.plotDecrees);
   const loyal = Array.from({ length: 5 }, (_, i) =>
-    `<div class="slot ${i < g.loyalDecrees ? 'filled' : ''}">${i < g.loyalDecrees ? '🕊️' : i === 4 ? '🏆' : ''}</div>`).join('');
+    `<div class="slot ${i < g.loyalDecrees ? 'filled' : ''}${i === g.loyalDecrees - 1 && lMs < 2000 ? ' flipin' : ''}"${i === g.loyalDecrees - 1 ? anim(lMs) : ''}>${i < g.loyalDecrees ? '🕊️' : i === 4 ? '🏆' : ''}</div>`).join('');
   const plot = Array.from({ length: 6 }, (_, i) =>
-    `<div class="slot ${i < g.plotDecrees ? 'filled' : ''}" title="${POWER[g.powers[i]] || ''}">${i < g.plotDecrees ? '🗡️' : i === 5 ? '🏆' : (POWER_ICON[g.powers[i]] || '')}</div>`).join('');
+    `<div class="slot ${i < g.plotDecrees ? 'filled' : ''}${i === g.plotDecrees - 1 && pMs < 2000 ? ' flipin' : ''}"${i === g.plotDecrees - 1 ? anim(pMs) : ''} title="${POWER[g.powers[i]] || ''}">${i < g.plotDecrees ? '🗡️' : i === 5 ? '🏆' : (POWER_ICON[g.powers[i]] || '')}</div>`).join('');
   const chaos = g.settings.chaosAfter;
   return `<div class="board">
     <div class="label loyal">Loyal decrees</div><div class="track loyal">${loyal}</div>
@@ -227,8 +237,10 @@ function actionPanel(g, me) {
   pick = null;
   const mayor = g.players.find(p => p.mayor), deputy = g.players.find(p => p.deputy);
   const isMayor = me.mayor, isDeputy = me.deputy;
+  const hMs = since('hand', g.phase + ':' + (g.hand || []).join('') + ':' + (g.peeked || []).join(''));
+  const deal = i => hMs < 2000 ? ' deal' : '';
   const cards = (hand, action) => `<div class="hand">${hand.map((c, i) =>
-    `<div class="card ${c}" data-card="${i}" data-action="${action}"><span class="sym">${c === 'L' ? '🕊️' : '🗡️'}</span>${c === 'L' ? 'LOYAL' : 'PLOT'}</div>`).join('')}</div>`;
+    `<div class="card ${c}${deal(i)}"${anim(hMs, i * 140)} data-card="${i}" data-action="${action}"><span class="sym">${c === 'L' ? '🕊️' : '🗡️'}</span>${c === 'L' ? 'LOYAL' : 'PLOT'}</div>`).join('')}</div>`;
   const others = (filter) => g.players.filter(p => p.alive && p.id !== me.id && (!filter || filter(p))).map(p => p.id);
   if (!me.alive && g.phase !== 'over') return `<div class="panel"><h2>💀 You were eliminated</h2><p class="muted">You can watch and listen, but don't reveal anything!</p></div>`;
 
@@ -254,7 +266,7 @@ function actionPanel(g, me) {
       return '';
     case 'peek':
       if (isMayor) return `<div class="panel action"><h2>Next 3 decrees (top first)</h2>
-        <div class="hand">${g.peeked.map(c => `<div class="card static ${c}"><span class="sym">${c === 'L' ? '🕊️' : '🗡️'}</span></div>`).join('')}</div>
+        <div class="hand">${g.peeked.map((c, i) => `<div class="card static ${c}${deal(i)}"${anim(hMs, i * 140)}><span class="sym">${c === 'L' ? '🕊️' : '🗡️'}</span></div>`).join('')}</div>
         <button data-done>Done</button></div>`;
       return '';
     case 'investigate':
@@ -365,7 +377,11 @@ app.addEventListener('click', (e) => {
     if (pick.action === 'execute' && !confirm(`Eliminate ${name}?`)) return;
     return act(pick.action, d.pick);
   }
-  if (d.card !== undefined) return act(d.action, Number(d.card));
+  if (d.card !== undefined) {
+    if (el.classList.contains('go')) return;
+    el.classList.add('go'); Sound.play('click');
+    return setTimeout(() => act(d.action, Number(d.card)), 320);
+  }
   if (d.vote !== undefined) { Sound.play(d.vote === '1' ? 'voteYes' : 'voteNo'); return act('vote', d.vote === '1'); }
   if (d.veto !== undefined) return act('veto');
   if (d.vetoreply !== undefined) return act('vetoReply', d.vetoreply === '1');
