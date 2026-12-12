@@ -101,7 +101,15 @@ function leaveVoice(room, id) {
 const REACTIONS = ['😡', '😄', '😎', '💩', '😢', '🤔', '😱', '🤣', '🤫', '👀', '🔥', '🤡', '🙏', '🫡', '🤥', '☝️'];
 
 const wss = new WebSocketServer({ server });
+// Keep connections alive through proxies that drop quiet sockets, and clear out dead ones.
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (ws.isAlive === false) { ws.terminate(); continue; }
+    ws.isAlive = false; ws.ping();
+  }
+}, 25000);
 wss.on('connection', (ws) => {
+  ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
   let room = null, me = null;
   const err = (m) => send(ws, { type: 'error', message: m });
 

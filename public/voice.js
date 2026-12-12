@@ -15,6 +15,7 @@ const Voice = (() => {
       ? `<span>🎙️ Voice on · ${others} other${others === 1 ? '' : 's'}</span>
          <button class="secondary" id="vMute">${muted ? '🔇 Unmute' : '🎤 Mute'}</button>
          <button class="secondary" id="vMix">🎚️ Volumes</button>
+         <button class="secondary" id="vFix" title="Reconnect voice">🔄</button>
          <button class="secondary" id="vLeave">Leave voice</button>
          <span class="small vhint">Right-click or long-press a player to set their volume</span>`
       : `<span>${others ? `${others} in voice` : 'Voice chat'}</span><button id="vJoin">🎧 Join voice</button>`;
@@ -23,13 +24,28 @@ const Voice = (() => {
     document.getElementById('vMute')?.addEventListener('click', toggleMute);
     document.getElementById('vLeave')?.addEventListener('click', leave);
     document.getElementById('vMix')?.addEventListener('click', openMixer);
+    document.getElementById('vFix')?.addEventListener('click', () => { onReconnect(); toast('Reconnecting voice…'); });
 
+  }
+
+  const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  // If the mic stops (phone locked, headset switched), grab it again and swap it into every call.
+  function watchTrack() {
+    stream.getAudioTracks().forEach(t => t.onended = async () => {
+      if (!stream) return;
+      try {
+        const fresh = await getMic(); const nt = fresh.getAudioTracks()[0]; nt.enabled = !muted;
+        stream.getTracks().forEach(x => x.stop()); stream = fresh; watchTrack();
+        for (const { pc } of peers.values()) pc.getSenders().forEach(sn => sn.track?.kind === 'audio' || !sn.track ? sn.replaceTrack(nt) : 0);
+      } catch { toast('Microphone stopped. Tap 🔄 to reconnect voice.'); }
+    });
   }
 
   async function join() {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      stream = await getMic();
     } catch (e) { toast('Microphone blocked. Allow mic access to use voice.'); return; }
+    watchTrack();
     muted = false;
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     actx.resume();
@@ -53,6 +69,7 @@ const Voice = (() => {
 
   function peer(id) {
     if (peers.has(id)) return peers.get(id).pc;
+    if (actx.state !== 'running') actx.resume();
     const pc = new RTCPeerConnection({ iceServers: ICE });
     // The audio element only keeps the stream flowing; the sound goes through a gain node so it can be boosted.
     const audio = new Audio(); audio.autoplay = true; audio.playsInline = true; audio.muted = true;
@@ -64,10 +81,39 @@ const Voice = (() => {
       const p = peers.get(id); if (p.src) p.src.disconnect();
       p.src = actx.createMediaStreamSource(e.streams[0]); p.src.connect(gain);
     };
-    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') drop(id); };
-    peers.set(id, { pc, audio, gain });
+    peers.set(id, { pc, audio, gain, since: Date.now() });
+    pc.onconnectionstatechange = () => { const p = peers.get(id); if (p && p.pc === pc) p.since = Date.now(); };
     return pc;
   }
+
+  async function call(id) {
+    drop(id);
+    const pc = peer(id);
+    await pc.setLocalDescription(await pc.createOffer());
+    window.send({ type: 'signal', to: id, data: { sdp: pc.localDescription } });
+  }
+
+  const seen = {};
+  // Health check: if a call has been broken for a few seconds, the player with the smaller id calls again.
+  setInterval(() => {
+    if (!stream || !window.state) return;
+    if (actx && actx.state !== 'running') actx.resume();
+    const me = window.state.you, now = Date.now();
+    for (const id of (window.state.voice || [])) {
+      if (id === me) continue;
+      const p = peers.get(id);
+      const st = p ? p.pc.connectionState : 'none';
+      const bad = !p || ['failed', 'disconnected', 'closed'].includes(st) || (st !== 'connected' && now - p.since > 12000);
+      if (!bad) continue;
+      seen[id] = seen[id] || now;
+      const waited = p ? now - p.since : now - seen[id]; // give a new joiner time to call us first
+      if (me < id ? waited > 4000 : waited > 15000) { if (p) p.since = now; call(id).catch(() => {}); }
+    }
+    for (const id of [...peers.keys()]) if (!(window.state.voice || []).includes(id)) drop(id);
+  }, 3000);
+  // Phones pause audio when the app goes to the background; wake it up when it comes back.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && actx) actx.resume(); });
+  addEventListener('pointerdown', () => { if (actx && actx.state !== 'running') actx.resume(); }, true);
 
   function drop(id) {
     const p = peers.get(id); if (!p) return;
@@ -77,14 +123,12 @@ const Voice = (() => {
   async function onMessage(m) {
     if (!stream) return;
     if (m.type === 'voicePeers') { // we just joined: call everyone already in voice
-      for (const id of m.ids) {
-        const pc = peer(id);
-        await pc.setLocalDescription(await pc.createOffer());
-        window.send({ type: 'signal', to: id, data: { sdp: pc.localDescription } });
-      }
+      for (const id of m.ids) await call(id);
     } else if (m.type === 'signal') {
-      const pc = peer(m.from);
       const { sdp, ice } = m.data;
+      if (sdp && sdp.type === 'offer') drop(m.from); // a new offer always means a fresh connection
+      if (!sdp && !peers.has(m.from)) return;
+      const pc = peer(m.from);
       if (sdp) {
         await pc.setRemoteDescription(sdp);
         if (sdp.type === 'offer') {
