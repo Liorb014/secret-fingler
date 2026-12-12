@@ -305,3 +305,10 @@ h1 { white-space: nowrap; }
 .table-wrap .seat.office { width: 160px; }
 @media (max-width: 600px) { .table-wrap[class*=" n1"] .seat { width: 70px; } .table-wrap .seat.office { width: 116px; } }
 .xbtn.edit { background: #4a4453; margin-right: 3px; }
+
+.presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; margin: 8px 0 12px; }
+.preset { aspect-ratio: 1; border-radius: 50%; font-size: 1.5rem; padding: 0; min-height: 0; border: 2px solid transparent; }
+.preset:hover { border-color: var(--gold); transform: scale(1.08); }
+.small-btn { padding: 2px 8px; min-height: 26px; font-size: .78rem; }
+.modal .lavatar.pfp.big { flex: none; width: 64px; height: 64px; aspect-ratio: 1; border-radius: 50%; }
+.preset.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }

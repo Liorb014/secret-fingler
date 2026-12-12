@@ -19,6 +19,20 @@ const Social = (() => {
     gold: ['Gold', '#a8873a', '#5a4515', '#3a2a1a'],
   };
   const look = Object.assign({ bg: 'dark', felt: 'green' }, JSON.parse(localStorage.getItem('fingler-look') || '{}'));
+  // Ready-made profile pictures: an emoji on a coloured gradient, drawn in the browser.
+  const PRESETS = [['🦊', '#e57373'], ['🐼', '#64b5f6'], ['🐸', '#81c784'], ['🦁', '#ffb74d'], ['🐙', '#ba68c8'], ['🐯', '#4db6ac'],
+    ['🦄', '#f06292'], ['🐻', '#a1887f'], ['🐤', '#fff176'], ['🐺', '#90a4ae'], ['🐵', '#ffcc80'], ['🐧', '#4fc3f7'],
+    ['🦉', '#bcaaa4'], ['🐲', '#66bb6a'], ['👽', '#9ccc65'], ['🤖', '#78909c'], ['👻', '#b39ddb'], ['🤠', '#d7a86e'],
+    ['🧙', '#7e57c2'], ['🕵️', '#546e7a'], ['🥷', '#455a64'], ['👑', '#ffd54f'], ['🎩', '#8d6e63'], ['☝️', '#ef5350']];
+  function presetImage([emoji, color]) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 128, 128); g.addColorStop(0, color); g.addColorStop(1, '#1d1a22');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    x.font = '76px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(emoji, 64, 70);
+    return c.toDataURL('image/jpeg', 0.85);
+  }
   let messages = [], unread = 0, chatOpen = false;
   const bar = document.getElementById('socialBar');
 
@@ -111,7 +125,9 @@ const Social = (() => {
       <div class="chathead"><h2>Profile & looks</h2><button class="icon" data-close>✕</button></div>
       ${me ? `<div class="setting"><div><b>Profile picture</b><div class="muted small">Everyone in the room sees it.</div></div>
         <div class="row" style="flex:0"><span class="lavatar pfp big" ${avatarStyle(me)}>${avatars[me] ? '' : '👤'}</span>
-        <button data-pic>Choose photo</button>${avatars[me] ? '<button class="secondary" data-nopic>Remove</button>' : ''}</div></div>` : ''}
+        <button data-pic>Upload photo</button>${avatars[me] ? '<button class="secondary" data-nopic>Remove</button>' : ''}</div></div>
+      <div class="muted small" style="margin-top:6px">Or pick one: <button class="secondary small-btn" data-randompic>🎲 Random</button></div>
+      <div class="presets">${PRESETS.map(([e, c], i) => `<button class="preset${localStorage.getItem('fingler-preset') == i && avatars[me] ? ' on' : ''}" data-preset="${i}" style="background:linear-gradient(135deg, ${c}, #1d1a22)">${e}</button>`).join('')}</div>` : ''}
       <div class="setting"><div><b>Background</b><div class="muted small">Only changes your screen.</div></div></div>
       <div class="swatches">${Object.entries(BGS).map(([k, [n, v]]) => `<button class="swatch ${look.bg === k ? 'on' : ''}" data-bg="${k}" style="background:${v}">${n}</button>`).join('')}</div>
       <div class="setting"><div><b>Table color</b></div></div>
@@ -123,6 +139,8 @@ const Social = (() => {
       if (t.dataset.close !== undefined) closeLook();
       if (t.dataset.pic !== undefined) pickPicture();
       if (t.dataset.nopic !== undefined) { send({ type: 'avatar', data: '' }); closeLook(); }
+      if (t.dataset.preset !== undefined) { localStorage.setItem('fingler-preset', t.dataset.preset); send({ type: 'avatar', data: presetImage(PRESETS[+t.dataset.preset]) }); setTimeout(openLook, 250); }
+      if (t.dataset.randompic !== undefined) { const r = Math.floor(Math.random() * PRESETS.length); localStorage.setItem('fingler-preset', r); send({ type: 'avatar', data: presetImage(PRESETS[r]) }); setTimeout(openLook, 250); }
       if (t.dataset.bg) { look.bg = t.dataset.bg; applyLook(); openLook(); }
       if (t.dataset.felt) { look.felt = t.dataset.felt; applyLook(); openLook(); }
     };
