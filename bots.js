@@ -11,9 +11,12 @@ function knowledge(g, me) {
   const n = g.players.length;
   const fk = g.settings.finglerKnows;
   const evil = me.role !== 'loyal';
-  const knowsAllies = me.role === 'pacifist' || (me.role === 'fingler' && (fk === 'always' || (fk === 'auto' && n <= 6)));
+  const pk = g.settings.pacifistsKnow;
+  const finglerId = g.players.find(p => p.role === 'fingler').id;
+  const knowsAllies = (me.role === 'pacifist' && pk === 'all') || (me.role === 'fingler' && (fk === 'always' || (fk === 'auto' && n <= 6)));
   const allies = new Set(knowsAllies ? g.players.filter(p => p.role !== 'loyal').map(p => p.id) : [me.id]);
-  const fingler = knowsAllies || me.role === 'fingler' ? g.players.find(p => p.role === 'fingler').id : null;
+  if (me.role === 'pacifist' && pk === 'fingler') allies.add(finglerId);
+  const fingler = knowsAllies || me.role === 'fingler' || (me.role === 'pacifist' && pk === 'fingler') ? finglerId : null;
   return { evil, allies, fingler };
 }
 

@@ -10,6 +10,7 @@ const loyalCount = (n) => Math.floor(n / 2) + 1;
 const DEFAULT_SETTINGS = {
   chaosAfter: 3,          // failed votes in a row before the top decree is enacted (2-4)
   veto: true,             // veto power unlocks after 5 Plot decrees
+  pacifistsKnow: 'all',   // 'all' (each other and the Fingler), 'fingler' (only the Fingler), 'none'
   finglerKnows: 'auto',   // 'auto' (only in 5-6 player games), 'always', 'never'
   revealOnElimination: true,  // show an eliminated player's role to everyone
   anonymousVotes: false,  // only show vote totals, not who voted what
@@ -21,6 +22,7 @@ function cleanSettings(s = {}) {
   if ([2, 3, 4].includes(+s.chaosAfter)) o.chaosAfter = +s.chaosAfter;
   for (const k of ['veto', 'revealOnElimination', 'anonymousVotes', 'anthem']) if (typeof s[k] === 'boolean') o[k] = s[k];
   if (['auto', 'always', 'never'].includes(s.finglerKnows)) o.finglerKnows = s.finglerKnows;
+  if (['all', 'fingler', 'none'].includes(s.pacifistsKnow)) o.pacifistsKnow = s.pacifistsKnow;
   const tt = Math.round(+s.turnTimer / 5) * 5; // 0 = off, otherwise 15s to 5 minutes in 5s steps
   if (tt === 0 || (tt >= 15 && tt <= 300)) o.turnTimer = tt;
   return o;
@@ -322,8 +324,13 @@ class Game {
     const n = this.players.length;
     const seeRole = (p) => {
       if (over || !me || p.id === me.id) return p.role;
-      if (me.role === 'pacifist') return p.role === 'loyal' ? null : p.role;
       if (this.settings.revealOnElimination && !p.alive) return p.role;
+      const pk = this.settings.pacifistsKnow;
+      if (me.role === 'pacifist') {
+        if (pk === 'all') return p.role === 'loyal' ? null : p.role;
+        if (pk === 'fingler') return p.role === 'fingler' ? p.role : null;
+        return null;
+      }
       const fk = this.settings.finglerKnows;
       if (me.role === 'fingler' && (fk === 'always' || (fk === 'auto' && n <= 6))) return p.role === 'loyal' ? null : p.role;
       return null;

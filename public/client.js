@@ -111,6 +111,7 @@ function renderHome() {
 const SETTINGS_UI = [
   ['chaosAfter', 'Chaos after failed votes', [[2, '2'], [3, '3'], [4, '4']], 'Top decree is enacted automatically.'],
   ['veto', 'Veto power', [[true, 'On'], [false, 'Off']], 'Unlocks after 5 Plot decrees.'],
+  ['pacifistsKnow', 'Pacifists know', [['all', 'Each other + Fingler'], ['fingler', 'Only the Fingler'], ['none', 'Nobody']], 'Who the Pacifists see at the start.'],
   ['finglerKnows', 'Fingler knows the Pacifists', [['auto', 'Small games'], ['always', 'Always'], ['never', 'Never']], 'Small games = 5 or 6 players.'],
   ['anonymousVotes', 'Votes', [[false, 'Show names'], [true, 'Anonymous']], ''],
   ['revealOnElimination', 'Reveal role when eliminated', [[false, 'No'], [true, 'Yes']], ''],
@@ -185,7 +186,7 @@ function roleCard(me, g) {
   const allies = g.players.filter(p => p.id !== me.id && p.role && p.role !== 'loyal' && p.alive !== undefined && (me.role !== 'loyal'));
   const allyText = me.role === 'loyal' ? 'Pass Loyal decrees and stop the Fingler.'
     : allies.length ? 'Your side: ' + allies.map(p => `${esc(p.name)} (${ROLE[p.role]})`).join(', ')
-    : 'You don\'t know who the Pacifists are.';
+    : 'You don\'t know who is on your side.';
   return `<div class="panel role ${roleShown ? me.role : 'hidden'}" id="role">
     ${roleShown ? `<div class="big">${ROLE[me.role]}</div>
       <div>${me.role === 'loyal' ? 'Team Loyalists' : 'Team Pacifists (the Fingler\'s side)'}</div><div class="small">${allyText}</div>
