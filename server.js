@@ -252,8 +252,11 @@ wss.on('connection', (ws) => {
       return saveRoom(room);
     }
     if (m.type === 'leave') {
-      if (room.game && room.game.phase !== 'over') return err('Cannot leave mid-game.');
-      room.players = room.players.filter(q => q.id !== me.id);
+      if (room.game && room.game.phase !== 'over') {
+        // Mid-game: a bot takes over the seat so the game can go on.
+        me.bot = 'normal'; me.token = null;
+        postChat(room, { id: 'system', name: '📢' }, `${me.name} left the game. A bot took over their seat.`);
+      } else room.players = room.players.filter(q => q.id !== me.id);
       room.sockets.delete(me.id);
       leaveVoice(room, me.id);
       if (room.hostId === me.id) room.hostId = room.players.find(q => !q.bot)?.id || null;

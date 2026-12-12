@@ -389,15 +389,43 @@ app.addEventListener('click', (e) => {
   if (d.again !== undefined) return send({ type: 'start' });
 });
 
-// Personal sound controls in the header.
-function soundUi() {
-  const el = document.getElementById('soundCtl');
-  el.innerHTML = `<button class="icon ${Sound.prefs.music ? '' : 'off'}" id="sMusic" title="Music">🎵</button>
-    <button class="icon ${Sound.prefs.sfx ? '' : 'off'}" id="sSfx" title="Sound effects">🔊</button>
-    <input type="range" id="sVol" min="0" max="1" step="0.05" value="${Sound.prefs.volume}" title="Volume">`;
-  document.getElementById('sMusic').onclick = () => { Sound.set('music', !Sound.prefs.music); soundUi(); };
-  document.getElementById('sSfx').onclick = () => { Sound.set('sfx', !Sound.prefs.sfx); soundUi(); };
-  document.getElementById('sVol').oninput = (e) => Sound.set('volume', Number(e.target.value));
+// Settings menu (⚙️): sound, looks, volumes, room link, leave.
+function closeMenu() { document.getElementById('menuModal')?.remove(); }
+function openMenu() {
+  closeMenu();
+  const inRoom = !!(state && state.code), g = state && state.game, inGame = g && g.phase !== 'over';
+  const m = document.createElement('div'); m.id = 'menuModal'; m.className = 'modal';
+  m.innerHTML = `<div class="panel modal-body menu">
+    <div class="chathead"><h2>⚙️ Settings</h2><button class="icon" data-close title="Close">✕</button></div>
+    <div class="menurow"><span>🎵 Music</span><button class="seg1 ${Sound.prefs.music ? 'on' : ''}" id="sMusic">${Sound.prefs.music ? 'On' : 'Off'}</button></div>
+    <div class="menurow"><span>🔊 Sound effects</span><button class="seg1 ${Sound.prefs.sfx ? 'on' : ''}" id="sSfx">${Sound.prefs.sfx ? 'On' : 'Off'}</button></div>
+    <div class="menurow"><span>🔉 Game volume</span><input type="range" id="sVol" min="0" max="1" step="0.05" value="${Sound.prefs.volume}"></div>
+    <button class="secondary menubtn" id="mLook">🎨 Profile picture & looks</button>
+    ${inRoom ? `<button class="secondary menubtn" id="mVol">🎚️ Player volumes</button>
+    <button class="secondary menubtn" id="mLink">🔗 Copy room link</button>
+    <button class="danger menubtn" id="mLeave">🚪 Leave room</button>
+    ${inGame ? '<p class="muted small">If you leave mid-game, a bot takes over your seat.</p>' : ''}` : ''}
+  </div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) closeMenu(); };
+  m.querySelector('#sMusic').onclick = () => { Sound.set('music', !Sound.prefs.music); openMenu(); };
+  m.querySelector('#sSfx').onclick = () => { Sound.set('sfx', !Sound.prefs.sfx); openMenu(); };
+  m.querySelector('#sVol').oninput = e => Sound.set('volume', Number(e.target.value));
+  m.querySelector('#mLook').onclick = () => { closeMenu(); Social.openLook(); };
+  if (!inRoom) return;
+  m.querySelector('#mVol').onclick = () => { closeMenu(); Voice.openMixer(); };
+  m.querySelector('#mLink').onclick = () => { navigator.clipboard?.writeText(location.origin + '/?room=' + state.code); toast('Room link copied'); };
+  m.querySelector('#mLeave').onclick = () => {
+    if (!confirm(inGame ? 'Leave this game? A bot will take over your seat.' : 'Leave this room?')) return;
+    closeMenu(); send({ type: 'leave' });
+  };
 }
-soundUi();
+document.getElementById('menuBtn').onclick = openMenu;
+// Esc closes whatever is open.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  document.querySelectorAll('.modal').forEach(x => x.remove());
+  document.getElementById('volPop')?.remove();
+  document.getElementById('chatClose')?.click();
+});
 connect();

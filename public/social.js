@@ -154,6 +154,5 @@ const Social = (() => {
   }
 
   build(); applyLook();
-  document.getElementById('lookBtn').onclick = openLook;
   return { ui, addChat, setChat, showReaction, openLook };
 })();
