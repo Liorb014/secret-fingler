@@ -1,0 +1,294 @@
+// Secret Fingler rules engine. Pure logic, no networking.
+// Teams: "loyal" (Loyalists) vs "plot" (Plotters). The Fingler is the Plotters' hidden leader.
+// Offices: Mayor (proposes) and Deputy (enacts).
+
+const TEAM_SIZES = { // players -> number of loyalists (rest are plotters, one of them is the Fingler)
+  5: 3, 6: 4, 7: 4, 8: 5, 9: 5, 10: 6,
+};
+
+// Powers unlocked when the Nth plot decree is enacted (index 0 = 1st decree).
+function powerTrack(n) {
+  if (n <= 6) return [null, null, 'peek', 'execute', 'execute', null];
+  if (n <= 8) return [null, 'investigate', 'special', 'execute', 'execute', null];
+  return ['investigate', 'investigate', 'special', 'execute', 'execute', null];
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+class Game {
+  constructor(players) { // players: [{id, name}]
+    const n = players.length;
+    if (n < 5 || n > 10) throw new Error('Need 5 to 10 players');
+    const roles = Array(TEAM_SIZES[n]).fill('loyal')
+      .concat(Array(n - TEAM_SIZES[n] - 1).fill('plotter'), ['fingler']);
+    shuffle(roles);
+    this.players = shuffle(players.slice()).map((p, i) => ({
+      id: p.id, name: p.name, role: roles[i], alive: true, investigated: false,
+    }));
+    this.deck = shuffle(Array(6).fill('L').concat(Array(11).fill('P')));
+    this.discard = [];
+    this.loyalDecrees = 0;
+    this.plotDecrees = 0;
+    this.tracker = 0;
+    this.powers = powerTrack(n);
+    this.mayorIdx = Math.floor(Math.random() * n);
+    this.rotationIdx = this.mayorIdx; // whose turn it'd be without special elections
+    this.deputyIdx = null;
+    this.lastMayor = null; // ids of last elected government (term limits)
+    this.lastDeputy = null;
+    this.votes = {};
+    this.hand = []; // cards currently held by mayor/deputy
+    this.vetoAsked = false;
+    this.peeked = null;
+    this.investigation = null; // {by, target, team}
+    this.winner = null;
+    this.winReason = '';
+    this.log = [];
+    this.phase = 'nominate';
+    this.addLog(`${this.mayor.name} is the first Mayor.`);
+  }
+
+  get mayor() { return this.players[this.mayorIdx]; }
+  get deputy() { return this.deputyIdx == null ? null : this.players[this.deputyIdx]; }
+  get alive() { return this.players.filter(p => p.alive); }
+  idx(id) { return this.players.findIndex(p => p.id === id); }
+  addLog(s) { this.log.push(s); if (this.log.length > 200) this.log.shift(); }
+  team(p) { return p.role === 'loyal' ? 'loyal' : 'plot'; }
+
+  eligibleDeputies() {
+    const aliveCount = this.alive.length;
+    return this.players.filter((p, i) => p.alive && i !== this.mayorIdx &&
+      p.id !== this.lastDeputy && !(aliveCount > 5 && p.id === this.lastMayor)).map(p => p.id);
+  }
+
+  ensureDeck() {
+    if (this.deck.length < 3) {
+      this.deck = shuffle(this.deck.concat(this.discard));
+      this.discard = [];
+      this.addLog('The decree pile was reshuffled.');
+    }
+  }
+
+  nextMayor() {
+    const n = this.players.length;
+    let i = this.rotationIdx;
+    do { i = (i + 1) % n; } while (!this.players[i].alive);
+    this.rotationIdx = i;
+    this.mayorIdx = i;
+    this.startTerm();
+  }
+
+  startTerm() {
+    this.deputyIdx = null;
+    this.votes = {};
+    this.hand = [];
+    this.vetoAsked = false;
+    this.phase = 'nominate';
+  }
+
+  enact(card, fromChaos) {
+    if (card === 'L') this.loyalDecrees++; else this.plotDecrees++;
+    this.addLog(fromChaos
+      ? `Chaos! The top decree was enacted: ${card === 'L' ? 'Loyal' : 'Plot'}.`
+      : `A ${card === 'L' ? 'Loyal' : 'Plot'} decree was enacted.`);
+    this.tracker = 0;
+    if (this.loyalDecrees >= 5) return this.end('loyal', 'Five Loyal decrees were enacted.');
+    if (this.plotDecrees >= 6) return this.end('plot', 'Six Plot decrees were enacted.');
+    if (fromChaos) { this.lastMayor = this.lastDeputy = null; this.ensureDeck(); return this.nextMayor(); }
+    this.ensureDeck();
+    const power = card === 'P' ? this.powers[this.plotDecrees - 1] : null;
+    if (power) {
+      this.phase = power;
+      if (power === 'peek') this.peeked = this.deck.slice(0, 3);
+      this.addLog(`${this.mayor.name} gains a power: ${POWER_NAMES[power]}.`);
+    } else this.nextMayor();
+  }
+
+  failElection() {
+    this.tracker++;
+    if (this.tracker >= 3) {
+      this.ensureDeck();
+      this.enact(this.deck.shift(), true);
+    } else this.nextMayor();
+  }
+
+  end(team, reason) {
+    this.winner = team; this.winReason = reason; this.phase = 'over';
+    this.addLog(`Game over: ${team === 'loyal' ? 'Loyalists' : 'Plotters'} win. ${reason}`);
+  }
+
+  // Returns error string or null.
+  act(playerId, action, arg) {
+    const pi = this.idx(playerId);
+    if (pi < 0) return 'Not in game';
+    const me = this.players[pi];
+    if (!me.alive && action !== 'noop') return 'Eliminated players cannot act';
+    const isMayor = pi === this.mayorIdx;
+    const isDeputy = pi === this.deputyIdx;
+    const target = typeof arg === 'string' ? this.idx(arg) : -1;
+    const tp = target >= 0 ? this.players[target] : null;
+
+    switch (this.phase) {
+      case 'nominate':
+        if (action !== 'nominate' || !isMayor) return 'Not your move';
+        if (!tp || !this.eligibleDeputies().includes(tp.id)) return 'That player cannot be Deputy';
+        this.deputyIdx = target;
+        this.phase = 'vote';
+        this.addLog(`${me.name} nominated ${tp.name} as Deputy.`);
+        return null;
+
+      case 'vote': {
+        if (action !== 'vote') return 'Not your move';
+        this.votes[me.id] = !!arg;
+        if (Object.keys(this.votes).length < this.alive.length) return null;
+        const yes = Object.values(this.votes).filter(Boolean).length;
+        const passed = yes > this.alive.length / 2;
+        const tally = this.alive.map(p => `${p.name}: ${this.votes[p.id] ? 'Aye' : 'Nay'}`).join(', ');
+        this.lastVotes = { ...this.votes };
+        this.addLog(`Vote ${passed ? 'passed' : 'failed'} (${yes}/${this.alive.length}). ${tally}`);
+        if (!passed) return this.failElection(), null;
+        this.lastMayor = this.mayor.id;
+        this.lastDeputy = this.deputy.id;
+        if (this.plotDecrees >= 3 && this.deputy.role === 'fingler')
+          return this.end('plot', 'The Fingler was elected Deputy.'), null;
+        if (this.plotDecrees >= 3) this.addLog(`${this.deputy.name} is confirmed not to be the Fingler.`);
+        this.ensureDeck();
+        this.hand = this.deck.splice(0, 3);
+        this.phase = 'mayorDiscard';
+        return null;
+      }
+
+      case 'mayorDiscard': {
+        if (action !== 'discard' || !isMayor) return 'Not your move';
+        const i = Number(arg);
+        if (!(i >= 0 && i < this.hand.length)) return 'Bad card';
+        this.discard.push(this.hand.splice(i, 1)[0]);
+        this.phase = 'deputyEnact';
+        return null;
+      }
+
+      case 'deputyEnact': {
+        if (isDeputy && action === 'veto') {
+          if (this.plotDecrees < 5 || this.vetoAsked) return 'Veto not available';
+          this.vetoAsked = true;
+          this.phase = 'vetoReply';
+          this.addLog(`${me.name} asks to veto this agenda.`);
+          return null;
+        }
+        if (action !== 'enact' || !isDeputy) return 'Not your move';
+        const i = Number(arg);
+        if (!(i >= 0 && i < this.hand.length)) return 'Bad card';
+        const card = this.hand.splice(i, 1)[0];
+        this.discard.push(...this.hand);
+        this.hand = [];
+        this.enact(card, false);
+        return null;
+      }
+
+      case 'vetoReply':
+        if (action !== 'vetoReply' || !isMayor) return 'Not your move';
+        if (arg) {
+          this.addLog(`${me.name} agreed to the veto. Both decrees were discarded.`);
+          this.discard.push(...this.hand);
+          this.hand = [];
+          this.ensureDeck();
+          this.failElection();
+        } else {
+          this.addLog(`${me.name} refused the veto.`);
+          this.phase = 'deputyEnact';
+        }
+        return null;
+
+      case 'peek':
+        if (action !== 'done' || !isMayor) return 'Not your move';
+        this.peeked = null;
+        this.nextMayor();
+        return null;
+
+      case 'investigate':
+        if (action !== 'investigate' || !isMayor) return 'Not your move';
+        if (!tp || !tp.alive || target === pi || tp.investigated) return 'Pick someone else';
+        tp.investigated = true;
+        this.investigation = { by: me.id, target: tp.id, team: this.team(tp) };
+        this.phase = 'investigateResult';
+        this.addLog(`${me.name} investigated ${tp.name}'s loyalty.`);
+        return null;
+
+      case 'investigateResult':
+        if (action !== 'done' || !isMayor) return 'Not your move';
+        this.investigation = null;
+        this.nextMayor();
+        return null;
+
+      case 'special':
+        if (action !== 'special' || !isMayor) return 'Not your move';
+        if (!tp || !tp.alive || target === pi) return 'Pick someone else';
+        this.addLog(`${me.name} called a special election: ${tp.name} is the next Mayor.`);
+        this.mayorIdx = target; // rotationIdx stays, so order resumes afterwards
+        this.startTerm();
+        return null;
+
+      case 'execute':
+        if (action !== 'execute' || !isMayor) return 'Not your move';
+        if (!tp || !tp.alive || target === pi) return 'Pick someone else';
+        tp.alive = false;
+        this.addLog(`${me.name} eliminated ${tp.name}.`);
+        if (tp.role === 'fingler') return this.end('loyal', 'The Fingler was eliminated.'), null;
+        this.nextMayor();
+        return null;
+    }
+    return 'Game is over';
+  }
+
+  // What a specific player is allowed to see.
+  view(playerId) {
+    const me = this.players.find(p => p.id === playerId);
+    const over = this.phase === 'over';
+    const n = this.players.length;
+    const seeRole = (p) => {
+      if (over || !me || p.id === me.id) return p.role;
+      if (me.role === 'plotter') return p.role === 'loyal' ? null : p.role;
+      if (me.role === 'fingler' && n <= 6) return p.role === 'loyal' ? null : p.role;
+      return null;
+    };
+    const v = {
+      phase: this.phase,
+      players: this.players.map((p, i) => ({
+        id: p.id, name: p.name, alive: p.alive, role: seeRole(p), investigated: p.investigated,
+        mayor: i === this.mayorIdx, deputy: i === this.deputyIdx,
+        termLimited: p.id === this.lastDeputy || (this.alive.length > 5 && p.id === this.lastMayor),
+        voted: this.phase === 'vote' ? p.id in this.votes : undefined,
+      })),
+      loyalDecrees: this.loyalDecrees, plotDecrees: this.plotDecrees, tracker: this.tracker,
+      powers: this.powers, deckCount: this.deck.length, discardCount: this.discard.length,
+      lastVotes: this.lastVotes || null,
+      eligible: this.phase === 'nominate' ? this.eligibleDeputies() : [],
+      log: this.log.slice(-40),
+      winner: this.winner, winReason: this.winReason,
+      myVote: me && this.phase === 'vote' ? this.votes[me.id] : undefined,
+      vetoAvailable: this.plotDecrees >= 5 && !this.vetoAsked,
+    };
+    if (me) {
+      const isMayor = me.id === this.mayor.id;
+      const isDeputy = this.deputy && me.id === this.deputy.id;
+      if (isMayor && this.phase === 'mayorDiscard') v.hand = this.hand;
+      if (isDeputy && (this.phase === 'deputyEnact' || this.phase === 'vetoReply')) v.hand = this.hand;
+      if (isMayor && this.phase === 'peek') v.peeked = this.peeked;
+      if (this.investigation && this.investigation.by === me.id) v.investigation = this.investigation;
+    }
+    return v;
+  }
+}
+
+const POWER_NAMES = {
+  peek: 'Peek at the next 3 decrees', investigate: 'Investigate a player',
+  special: 'Call a special election', execute: 'Eliminate a player',
+};
+
+module.exports = { Game, POWER_NAMES };

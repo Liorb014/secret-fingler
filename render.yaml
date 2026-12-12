@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: secret-fingler
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start

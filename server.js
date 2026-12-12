@@ -1,0 +1,131 @@
+// Secret Fingler server: static files + WebSocket rooms.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const { Game } = require('./game');
+
+const PORT = process.env.PORT || 3000;
+const rooms = new Map(); // code -> {code, hostId, players:[{id,name,token}], game, sockets: Map(id->ws)}
+
+const server = http.createServer((req, res) => {
+  const pathname = req.url.split('?')[0];
+  const file = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const full = path.join(__dirname, 'public', path.normalize(file));
+  if (!full.startsWith(path.join(__dirname, 'public'))) return res.writeHead(403).end();
+  fs.readFile(full, (err, data) => {
+    if (err) return res.writeHead(404).end('Not found');
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+    res.writeHead(200, { 'Content-Type': types[path.extname(full)] || 'application/octet-stream' });
+    res.end(data);
+  });
+});
+
+function newCode() {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let c;
+  do { c = Array.from({ length: 4 }, () => letters[crypto.randomInt(letters.length)]).join(''); } while (rooms.has(c));
+  return c;
+}
+
+function send(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+function broadcast(room) {
+  for (const p of room.players) {
+    send(room.sockets.get(p.id), {
+      type: 'state', code: room.code, you: p.id, host: room.hostId,
+      lobby: room.players.map(q => ({ id: q.id, name: q.name, online: room.sockets.has(q.id) })),
+      game: room.game ? room.game.view(p.id) : null,
+      voice: [...room.voice],
+    });
+  }
+}
+
+function leaveVoice(room, id) {
+  if (!room.voice.delete(id)) return;
+  for (const vid of room.voice) send(room.sockets.get(vid), { type: 'voiceLeft', id });
+  broadcast(room);
+}
+
+const wss = new WebSocketServer({ server });
+wss.on('connection', (ws) => {
+  let room = null, me = null;
+  const err = (m) => send(ws, { type: 'error', message: m });
+
+  ws.on('message', (raw) => {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    const name = String(m.name || '').trim().slice(0, 16);
+
+    if (m.type === 'create' || m.type === 'join' || m.type === 'resume') {
+      const code = m.type === 'create' ? newCode() : String(m.code || '').toUpperCase();
+      if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set() });
+      const r = rooms.get(code);
+      if (!r) return err('No room with that code.');
+      let p = m.token && r.players.find(q => q.token === m.token);
+      if (!p) {
+        if (m.type === 'resume') return send(ws, { type: 'resumeFailed' });
+        if (!name) return err('Enter a name.');
+        if (r.game) return err('That game already started.');
+        if (r.players.length >= 10) return err('Room is full (10 players).');
+        if (r.players.some(q => q.name.toLowerCase() === name.toLowerCase())) return err('That name is taken in this room.');
+        p = { id: crypto.randomUUID(), name, token: crypto.randomUUID() };
+        r.players.push(p);
+        if (!r.hostId) r.hostId = p.id;
+      }
+      const old = r.sockets.get(p.id);
+      if (old && old !== ws) old.close();
+      r.sockets.set(p.id, ws);
+      room = r; me = p;
+      send(ws, { type: 'joined', code, token: p.token });
+      return broadcast(r);
+    }
+
+    if (!room || !me) return;
+    if (m.type === 'start') {
+      if (me.id !== room.hostId) return err('Only the host can start.');
+      if (room.game && room.game.phase !== 'over') return err('Game in progress.');
+      if (room.players.length < 5) return err('Need at least 5 players.');
+      try { room.game = new Game(room.players); } catch (e) { return err(e.message); }
+      return broadcast(room);
+    }
+    if (m.type === 'leave') {
+      if (room.game && room.game.phase !== 'over') return err('Cannot leave mid-game.');
+      room.players = room.players.filter(q => q.id !== me.id);
+      room.sockets.delete(me.id);
+      leaveVoice(room, me.id);
+      if (room.hostId === me.id) room.hostId = room.players[0]?.id || null;
+      if (!room.players.length) rooms.delete(room.code); else broadcast(room);
+      room = me = null;
+      return send(ws, { type: 'left' });
+    }
+    if (m.type === 'voiceJoin') {
+      send(ws, { type: 'voicePeers', ids: [...room.voice].filter(id => id !== me.id) });
+      room.voice.add(me.id);
+      return broadcast(room);
+    }
+    if (m.type === 'voiceLeave') return leaveVoice(room, me.id);
+    if (m.type === 'signal') {
+      if (!room.voice.has(me.id) || !room.voice.has(m.to)) return;
+      return send(room.sockets.get(m.to), { type: 'signal', from: me.id, data: m.data });
+    }
+    if (m.type === 'act' && room.game) {
+      const e = room.game.act(me.id, m.action, m.arg);
+      if (e) return err(e);
+      return broadcast(room);
+    }
+  });
+
+  ws.on('close', () => {
+    if (room && me && room.sockets.get(me.id) === ws) {
+      room.sockets.delete(me.id);
+      leaveVoice(room, me.id);
+      broadcast(room);
+      const r = room;
+      // Clean up empty rooms after an hour.
+      setTimeout(() => { if (!r.sockets.size) rooms.delete(r.code); }, 60 * 60 * 1000);
+    }
+  });
+});
+
+server.listen(PORT, () => console.log(`Secret Fingler running on http://localhost:${PORT}`));

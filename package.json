@@ -1,0 +1,20 @@
+{
+  "name": "secret-fingler",
+  "version": "1.0.0",
+  "description": "Online hidden-role party game for 5-10 players",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/sim.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true
+}
