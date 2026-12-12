@@ -15,13 +15,15 @@ const Voice = (() => {
       ? `<span>🎙️ Voice on · ${others} other${others === 1 ? '' : 's'}</span>
          <button class="secondary" id="vMute">${muted ? '🔇 Unmute' : '🎤 Mute'}</button>
          <button class="secondary" id="vMix">🎚️ Volumes</button>
-         <button class="secondary" id="vLeave">Leave voice</button>`
+         <button class="secondary" id="vLeave">Leave voice</button>
+         <span class="small vhint">Right-click or long-press a player to set their volume</span>`
       : `<span>${others ? `${others} in voice` : 'Voice chat'}</span><button id="vJoin">🎧 Join voice</button>`;
     bar.style.display = window.state ? 'flex' : 'none';
     document.getElementById('vJoin')?.addEventListener('click', join);
     document.getElementById('vMute')?.addEventListener('click', toggleMute);
     document.getElementById('vLeave')?.addEventListener('click', leave);
     document.getElementById('vMix')?.addEventListener('click', openMixer);
+
   }
 
   async function join() {
@@ -130,9 +132,60 @@ const Voice = (() => {
     document.body.appendChild(m);
   }
 
+  // Volume popover for one player: right-click a seat, or long-press it on a phone.
+  function openFor(id, anchor) {
+    closePop();
+    if (!window.state || id === window.state.you) return;
+    const name = window.state.lobby.find(p => p.id === id)?.name || '?';
+    const v = volOf(id);
+    const pop = document.createElement('div'); pop.id = 'volPop'; pop.className = 'volpop';
+    pop.innerHTML = `<div class="chathead"><b>🔊 ${esc(name)}</b><button class="icon" data-close>✕</button></div>
+      <div class="mixrow" style="border:0">
+        <button class="icon ${v === 0 ? 'off' : ''}" data-mute title="Mute">${v === 0 ? '🔇' : '🔊'}</button>
+        <input type="range" min="0" max="3" step="0.05" value="${v}">
+        <span class="mixpct">${Math.round(v * 100)}%</span></div>
+      <div class="row volpresets"><button class="secondary" data-v="0">Mute</button><button class="secondary" data-v="1">100%</button><button class="secondary" data-v="2">200%</button><button class="secondary" data-v="3">300%</button></div>
+      ${stream ? '' : '<p class="muted small">Join voice to hear players.</p>'}`;
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.min(innerWidth - 250, Math.max(10, r.left + r.width / 2 - 120)) + 'px';
+    pop.style.top = Math.min(innerHeight - 190, r.bottom + 6) + 'px';
+    const sync = (val) => {
+      setVol(id, val);
+      pop.querySelector('input').value = val;
+      pop.querySelector('.mixpct').textContent = Math.round(val * 100) + '%';
+      pop.querySelector('[data-mute]').textContent = val == 0 ? '🔇' : '🔊';
+      window.render && window.render();
+    };
+    pop.oninput = (e) => sync(Number(e.target.value));
+    pop.onclick = (e) => {
+      e.stopPropagation();
+      if (e.target.closest('[data-close]')) return closePop();
+      if (e.target.closest('[data-mute]')) { const cur = volOf(id); if (cur) vols['_prev_' + id] = cur; return sync(cur ? 0 : (vols['_prev_' + id] || 1)); }
+      const pre = e.target.closest('[data-v]'); if (pre) sync(Number(pre.dataset.v));
+    };
+    document.body.appendChild(pop);
+  }
+  function closePop() { document.getElementById('volPop')?.remove(); }
+  addEventListener('pointerdown', (e) => { if (!e.target.closest('#volPop')) closePop(); }, true);
+
+  // Right-click on computers, long-press on phones.
+  addEventListener('contextmenu', (e) => {
+    const seat = e.target.closest('[data-seat]'); if (!seat) return;
+    e.preventDefault(); openFor(seat.dataset.seat, seat);
+  });
+  let pressTimer = null, pressXY = null;
+  addEventListener('touchstart', (e) => {
+    const seat = e.target.closest('[data-seat]'); if (!seat) return;
+    const t = e.touches[0]; pressXY = [t.clientX, t.clientY];
+    pressTimer = setTimeout(() => { pressTimer = null; window.__longPressed = Date.now(); openFor(seat.dataset.seat, seat); navigator.vibrate?.(20); }, 500);
+  }, { passive: true });
+  const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+  addEventListener('touchend', cancelPress); addEventListener('touchcancel', cancelPress);
+  addEventListener('touchmove', (e) => { const t = e.touches[0]; if (pressXY && Math.hypot(t.clientX - pressXY[0], t.clientY - pressXY[1]) > 10) cancelPress(); }, { passive: true });
+
   // Reconnected socket: rejoin voice so peers re-establish.
   function onReconnect() { if (stream) { for (const id of [...peers.keys()]) drop(id); window.send({ type: 'voiceJoin' }); } }
   function reset() { if (stream) leave(); }
 
-  return { ui, onMessage, onReconnect, reset, openMixer, volOf, has: () => !!stream };
+  return { ui, onMessage, onReconnect, reset, openFor, openMixer, volOf, has: () => !!stream };
 })();

@@ -310,6 +310,7 @@ function renderGame() {
 app.addEventListener('click', (e) => {
   const el = e.target.closest('button,[data-pick],[data-card],#role');
   if (!el) return;
+  if (window.__longPressed && Date.now() - window.__longPressed < 800) return; // long-press opened the volume menu
   Sound.play('click');
   const d = el.dataset;
   if (el.id === 'role') { roleShown = !roleShown; return render(); }
