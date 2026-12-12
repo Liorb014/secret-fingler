@@ -2,7 +2,7 @@ const { Game } = require('../game');
 const pickR = a => a[Math.floor(Math.random() * a.length)];
 const wins = { loyal: 0, plot: 0 }, reasons = {};
 for (let gi = 0; gi < 3000; gi++) {
-  const n = 5 + (gi % 6);
+  const n = 5 + (gi % 16);
   const g = new Game(Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i })));
   let steps = 0;
   while (g.phase !== 'over') {

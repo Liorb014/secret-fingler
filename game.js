@@ -1,10 +1,11 @@
 // Secret Fingler rules engine. Pure logic, no networking.
-// Teams: "loyal" (Loyalists) vs "plot" (Plotters). The Fingler is the Plotters' hidden leader.
+// Teams: "loyal" (Loyalists) vs "plot" (Pacifists + the Fingler, their hidden leader).
 // Offices: Mayor (proposes) and Deputy (enacts).
 
-const TEAM_SIZES = { // players -> number of loyalists (rest are plotters, one of them is the Fingler)
-  5: 3, 6: 4, 7: 4, 8: 5, 9: 5, 10: 6,
-};
+const MIN_PLAYERS = 5, MAX_PLAYERS = 20;
+// Loyalists are always a bare majority: 5->3, 6->4, 7->4, 8->5, ... 12->7.
+// Everyone else is on the Fingler's side: the Fingler plus Pacifists (the Fingler's helpers).
+const loyalCount = (n) => Math.floor(n / 2) + 1;
 
 // Powers unlocked when the Nth plot decree is enacted (index 0 = 1st decree).
 function powerTrack(n) {
@@ -24,9 +25,9 @@ function shuffle(a) {
 class Game {
   constructor(players) { // players: [{id, name}]
     const n = players.length;
-    if (n < 5 || n > 10) throw new Error('Need 5 to 10 players');
-    const roles = Array(TEAM_SIZES[n]).fill('loyal')
-      .concat(Array(n - TEAM_SIZES[n] - 1).fill('plotter'), ['fingler']);
+    if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`Need ${MIN_PLAYERS} to ${MAX_PLAYERS} players`);
+    const roles = Array(loyalCount(n)).fill('loyal')
+      .concat(Array(n - loyalCount(n) - 1).fill('pacifist'), ['fingler']);
     shuffle(roles);
     this.players = shuffle(players.slice()).map((p, i) => ({
       id: p.id, name: p.name, role: roles[i], alive: true, investigated: false,
@@ -120,7 +121,7 @@ class Game {
 
   end(team, reason) {
     this.winner = team; this.winReason = reason; this.phase = 'over';
-    this.addLog(`Game over: ${team === 'loyal' ? 'Loyalists' : 'Plotters'} win. ${reason}`);
+    this.addLog(`Game over: ${team === 'loyal' ? 'Loyalists' : 'Pacifists'} win. ${reason}`);
   }
 
   // Returns error string or null.
@@ -253,7 +254,7 @@ class Game {
     const n = this.players.length;
     const seeRole = (p) => {
       if (over || !me || p.id === me.id) return p.role;
-      if (me.role === 'plotter') return p.role === 'loyal' ? null : p.role;
+      if (me.role === 'pacifist') return p.role === 'loyal' ? null : p.role;
       if (me.role === 'fingler' && n <= 6) return p.role === 'loyal' ? null : p.role;
       return null;
     };
@@ -291,4 +292,4 @@ const POWER_NAMES = {
   special: 'Call a special election', execute: 'Eliminate a player',
 };
 
-module.exports = { Game, POWER_NAMES };
+module.exports = { Game, POWER_NAMES, MIN_PLAYERS, MAX_PLAYERS, loyalCount };

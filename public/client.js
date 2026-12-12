@@ -4,7 +4,7 @@ const roomInfo = document.getElementById('roomInfo');
 var state = null; let ws, roleShown = false;
 const saved = () => JSON.parse(localStorage.getItem('fingler') || 'null');
 
-const ROLE = { loyal: 'Loyalist', plotter: 'Plotter', fingler: 'The Fingler' };
+const ROLE = { loyal: 'Loyalist', pacifist: 'Pacifist', fingler: 'The Fingler' };
 const POWER = { peek: 'Peek', investigate: 'Investigate', special: 'Special election', execute: 'Eliminate' };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -56,7 +56,7 @@ function renderHome() {
       <input id="name" placeholder="Your name" maxlength="16" autocomplete="nickname">
       <input id="code" placeholder="Room code" maxlength="4" value="${esc(code)}" style="text-transform:uppercase">
       <div class="row"><button id="join">Join room</button><button id="create" class="secondary">Create new room</button></div>
-      <p class="muted">5 to 10 players. One person creates a room and shares the code or link.</p>
+      <p class="muted">5 to 12 players (the host can raise it). One person creates a room and shares the code or link.</p>
     </div>`;
   const name = () => document.getElementById('name').value;
   document.getElementById('join').onclick = () => send({ type: 'join', name: name(), code: document.getElementById('code').value });
@@ -68,7 +68,10 @@ function renderLobby() {
   const link = location.origin + '/?room=' + state.code;
   app.innerHTML = `
     <div class="panel" style="max-width:520px;margin:12px auto">
-      <h2>Lobby (${state.lobby.length}/10)</h2>
+      <h2>Lobby (${state.lobby.length}/${state.maxPlayers})</h2>
+      ${isHost ? `<div class="row" style="align-items:center;margin-bottom:8px"><span class="muted" style="flex:2">Max players</span>
+        <button class="secondary" data-max="-1">−</button><b style="text-align:center">${state.maxPlayers}</b><button class="secondary" data-max="1">+</button></div>` : ''}
+      ${state.lobby.length >= 5 ? `<p class="muted">${state.lobby.length} players: ${Math.floor(state.lobby.length / 2) + 1} Loyalists, ${state.lobby.length - Math.floor(state.lobby.length / 2) - 2} Pacifist(s) and the Fingler.</p>` : ''}
       <p class="muted">Share this link: <br><b style="word-break:break-all">${esc(link)}</b></p>
       <button class="secondary" id="copy">Copy link</button>
       <div class="players" style="margin:12px 0">${state.lobby.map(p => `
@@ -83,19 +86,20 @@ function renderLobby() {
   document.getElementById('copy').onclick = () => navigator.clipboard?.writeText(link).then(() => toast('Link copied'));
   document.getElementById('leave').onclick = () => send({ type: 'leave' });
   if (isHost) document.getElementById('start').onclick = () => send({ type: 'start' });
+  document.querySelectorAll('[data-max]').forEach(b => b.onclick = () => send({ type: 'setMax', value: state.maxPlayers + Number(b.dataset.max) }));
 }
 
 function boards(g) {
   const loyal = Array.from({ length: 5 }, (_, i) =>
     `<div class="slot ${i < g.loyalDecrees ? 'filled' : ''}">${i < g.loyalDecrees ? '🕊️' : i === 4 ? 'Loyalists win' : ''}</div>`).join('');
   const plot = Array.from({ length: 6 }, (_, i) =>
-    `<div class="slot ${i < g.plotDecrees ? 'filled' : ''}">${i < g.plotDecrees ? '🗡️' : i === 5 ? 'Plotters win' : (POWER[g.powers[i]] || '')}</div>`).join('');
+    `<div class="slot ${i < g.plotDecrees ? 'filled' : ''}">${i < g.plotDecrees ? '🗡️' : i === 5 ? 'Pacifists win' : (POWER[g.powers[i]] || '')}</div>`).join('');
   return `<div class="panel">
     <div class="label loyal">Loyal decrees</div><div class="track loyal">${loyal}</div>
     <div class="label plot">Plot decrees</div><div class="track plot">${plot}</div>
     <div class="tracker">Failed votes: ${[0, 1, 2].map(i => `<span class="dot ${i < g.tracker ? 'on' : ''}"></span>`).join('')}
       <span style="margin-left:auto">Pile ${g.deckCount} · Discard ${g.discardCount}</span></div>
-    ${g.plotDecrees >= 3 && g.phase !== 'over' ? '<p class="muted" style="margin:6px 0 0">⚠️ Electing the Fingler as Deputy now wins it for the Plotters.</p>' : ''}
+    ${g.plotDecrees >= 3 && g.phase !== 'over' ? '<p class="muted" style="margin:6px 0 0">⚠️ Electing the Fingler as Deputy now wins it for the Pacifists.</p>' : ''}
   </div>`;
 }
 
@@ -106,7 +110,7 @@ function roleCard(me, g) {
     : 'You don\'t know who your allies are.';
   return `<div class="panel role ${roleShown ? me.role : 'hidden'}" id="role">
     ${roleShown ? `<div class="big">${ROLE[me.role]}</div>
-      <div>${me.role === 'loyal' ? 'Team Loyalists' : 'Team Plotters'}</div><div class="muted" style="color:#fff">${allyText}</div>
+      <div>${me.role === 'loyal' ? 'Team Loyalists' : 'Team Pacifists (the Fingler\'s side)'}</div><div class="muted" style="color:#fff">${allyText}</div>
       <div class="muted" style="color:#fff">Tap to hide</div>`
     : '<div class="big">Your secret role</div><div class="muted">Tap to reveal (keep your screen private)</div>'}
   </div>`;
@@ -153,7 +157,7 @@ function actionPanel(g, me) {
     case 'investigateResult':
       if (g.investigation) {
         const t = g.players.find(p => p.id === g.investigation.target);
-        return `<div class="panel action"><h2>${esc(t.name)} is on team ${g.investigation.team === 'loyal' ? '🕊️ Loyalists' : '🗡️ Plotters'}</h2>
+        return `<div class="panel action"><h2>${esc(t.name)} is on team ${g.investigation.team === 'loyal' ? '🕊️ Loyalists' : '🗡️ Pacifists (Fingler\'s side)'}</h2>
           <p class="muted">Only you see this. Share it (or lie) as you like.</p><button data-done>Done</button></div>`;
       }
       return panel('Investigation', `${esc(mayor.name)} is reading the result.`);
@@ -164,7 +168,7 @@ function actionPanel(g, me) {
       if (isMayor) { pick = { action: 'execute', ids: others() }; return panel('Eliminate', 'Tap a player to eliminate them.'); }
       return panel('Elimination', `${esc(mayor.name)} is choosing who to eliminate.`);
     case 'over':
-      return `<div class="panel"><div class="winner ${g.winner}">${g.winner === 'loyal' ? '🕊️ Loyalists win!' : '🗡️ Plotters win!'}</div>
+      return `<div class="panel"><div class="winner ${g.winner}">${g.winner === 'loyal' ? '🕊️ Loyalists win!' : '🗡️ Pacifists win!'}</div>
         <p style="text-align:center">${esc(g.winReason)}</p>
         ${state.you === state.host ? '<button data-again style="width:100%">Play again (same room)</button>' : '<p class="muted" style="text-align:center">The host can start a new game.</p>'}</div>`;
   }

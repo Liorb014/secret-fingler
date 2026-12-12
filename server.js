@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { Game } = require('./game');
+const { Game, MIN_PLAYERS, MAX_PLAYERS } = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const rooms = new Map(); // code -> {code, hostId, players:[{id,name,token}], game, sockets: Map(id->ws)}
@@ -34,7 +34,7 @@ function send(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m
 function broadcast(room) {
   for (const p of room.players) {
     send(room.sockets.get(p.id), {
-      type: 'state', code: room.code, you: p.id, host: room.hostId,
+      type: 'state', code: room.code, you: p.id, host: room.hostId, maxPlayers: room.maxPlayers, limits: [MIN_PLAYERS, MAX_PLAYERS],
       lobby: room.players.map(q => ({ id: q.id, name: q.name, online: room.sockets.has(q.id) })),
       game: room.game ? room.game.view(p.id) : null,
       voice: [...room.voice],
@@ -59,7 +59,7 @@ wss.on('connection', (ws) => {
 
     if (m.type === 'create' || m.type === 'join' || m.type === 'resume') {
       const code = m.type === 'create' ? newCode() : String(m.code || '').toUpperCase();
-      if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set() });
+      if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set(), maxPlayers: 12 });
       const r = rooms.get(code);
       if (!r) return err('No room with that code.');
       let p = m.token && r.players.find(q => q.token === m.token);
@@ -67,7 +67,7 @@ wss.on('connection', (ws) => {
         if (m.type === 'resume') return send(ws, { type: 'resumeFailed' });
         if (!name) return err('Enter a name.');
         if (r.game) return err('That game already started.');
-        if (r.players.length >= 10) return err('Room is full (10 players).');
+        if (r.players.length >= r.maxPlayers) return err(`Room is full (${r.maxPlayers} players). The host can raise the limit.`);
         if (r.players.some(q => q.name.toLowerCase() === name.toLowerCase())) return err('That name is taken in this room.');
         p = { id: crypto.randomUUID(), name, token: crypto.randomUUID() };
         r.players.push(p);
@@ -85,8 +85,15 @@ wss.on('connection', (ws) => {
     if (m.type === 'start') {
       if (me.id !== room.hostId) return err('Only the host can start.');
       if (room.game && room.game.phase !== 'over') return err('Game in progress.');
-      if (room.players.length < 5) return err('Need at least 5 players.');
+      if (room.players.length < MIN_PLAYERS) return err(`Need at least ${MIN_PLAYERS} players.`);
       try { room.game = new Game(room.players); } catch (e) { return err(e.message); }
+      return broadcast(room);
+    }
+    if (m.type === 'setMax') {
+      if (me.id !== room.hostId) return err('Only the host can change the limit.');
+      const v = Math.round(Number(m.value));
+      if (!(v >= Math.max(MIN_PLAYERS, room.players.length) && v <= MAX_PLAYERS)) return err(`Limit must be between ${Math.max(MIN_PLAYERS, room.players.length)} and ${MAX_PLAYERS}.`);
+      room.maxPlayers = v;
       return broadcast(room);
     }
     if (m.type === 'leave') {

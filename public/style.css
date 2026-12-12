@@ -47,12 +47,12 @@ button:disabled { opacity: .4; cursor: default; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .badge { font-size: .68rem; padding: 2px 6px; border-radius: 10px; background: #4a4453; }
 .badge.mayor { background: var(--gold); color: #000; } .badge.deputy { background: #b8a4e0; color: #000; }
-.badge.loyal { background: var(--loyal); } .badge.plotter { background: var(--plot); } .badge.fingler { background: #000; border: 1px solid var(--plot); }
+.badge.loyal { background: var(--loyal); } .badge.pacifist { background: var(--plot); } .badge.fingler { background: #000; border: 1px solid var(--plot); }
 .badge.aye { background: #3a9a5b; } .badge.nay { background: #7a3a3a; }
 
 /* Role card */
 .role { text-align: center; padding: 14px; border-radius: 12px; cursor: pointer; user-select: none; }
-.role.loyal { background: var(--loyal); } .role.plotter, .role.fingler { background: var(--plot); }
+.role.loyal { background: var(--loyal); } .role.pacifist, .role.fingler { background: var(--plot); }
 .role.hidden { background: #3a3542; }
 .role .big { font-size: 1.4rem; font-weight: 800; }
 
