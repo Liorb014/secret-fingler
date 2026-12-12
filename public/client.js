@@ -38,6 +38,7 @@ function connect() {
     else if (m.type === 'chat') Social.addChat(m.msg);
     else if (m.type === 'chatHistory') Social.setChat(m.messages);
     else if (['voicePeers', 'signal', 'voiceLeft'].includes(m.type)) Voice.onMessage(m).catch(console.error);
+    else if (m.type === 'serverRestart' && m.saved) toast('🔄 Updating the game… you\'ll be right back in your room.');
     else if (m.type === 'serverRestart') { notice = '🔄 The game server is updating to a new version, so this room was closed. Create a new room in a minute.'; }
     else if (m.type === 'error') {
       if (m.message === 'No room with that code.') { notice = 'That room no longer exists. The server may have restarted or updated, which closes all rooms. Create a new room to play.'; Voice.reset(); localStorage.removeItem('fingler'); state = null; history.replaceState(null, '', '/'); render(); Voice.ui(); Social.ui(); }
@@ -237,8 +238,8 @@ function actionPanel(g, me) {
       return '';
     case 'vote':
       return `<div class="panel action"><h2>Vote: ${esc(mayor.name)} as Mayor, ${esc(deputy.name)} as Deputy</h2>
-        ${g.myVote !== undefined ? `<p>You voted <b>${g.myVote ? 'Ja!' : 'Nein!'}</b>. You can change it until everyone votes.</p>` : ''}
-        <div class="row"><button data-vote="1" class="${g.myVote === true ? 'chosen' : ''}">👍 Ja!</button><button data-vote="0" class="secondary ${g.myVote === false ? 'chosen' : ''}">👎 Nein!</button></div>
+        ${g.myVote !== undefined ? `<p>You voted <b>${g.myVote ? 'Ya!' : 'Nein!'}</b>. You can change it until everyone votes.</p>` : ''}
+        <div class="row"><button data-vote="1" class="${g.myVote === true ? 'chosen' : ''}">👍 Ya!</button><button data-vote="0" class="secondary ${g.myVote === false ? 'chosen' : ''}">👎 Nein!</button></div>
         <p class="muted">${g.players.filter(p => p.voted).length}/${g.players.filter(p => p.alive).length} voted</p></div>`;
     case 'mayorDiscard':
       if (isMayor) return `<div class="panel action"><h2>Tap a decree to discard it</h2>${cards(g.hand, 'discard')}<p class="muted">The other two go to ${esc(deputy.name)}.</p></div>`;

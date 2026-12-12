@@ -23,6 +23,45 @@ const server = http.createServer((req, res) => {
   });
 });
 
+// ---- Saving rooms so a server update doesn't end games ----
+// When REDIS_URL is set (Render Key Value), every room is saved there and loaded back after a restart.
+let kv = null;
+if (process.env.REDIS_URL) {
+  kv = require('redis').createClient({ url: process.env.REDIS_URL });
+  kv.on('error', (e) => console.error('Key Value error:', e.message));
+  kv.connect().then(() => console.log('Saving rooms to Key Value')).catch((e) => { console.error('Key Value unavailable:', e.message); kv = null; });
+}
+const ROOM_TTL = 12 * 3600; // forget rooms nobody touched for 12 hours
+const saveTimers = new Map();
+function roomJson(r) {
+  const { sockets, voice, timer, timerKey, botKey, botChatSeq, ...rest } = r;
+  return JSON.stringify({ ...rest, savedAt: r.savedAt });
+}
+async function saveNow(r) {
+  if (!kv || !kv.isReady) return;
+  clearTimeout(saveTimers.get(r.code)); saveTimers.delete(r.code);
+  r.savedAt = Date.now();
+  try { await kv.set('room:' + r.code, roomJson(r), { EX: ROOM_TTL }); } catch (e) { console.error('save failed', e.message); }
+}
+function saveRoom(r) {
+  if (!kv || saveTimers.has(r.code)) return;
+  saveTimers.set(r.code, setTimeout(() => saveNow(r), 300));
+}
+async function loadRoom(code) {
+  if (!kv || !kv.isReady) return null;
+  let raw; try { raw = await kv.get('room:' + code); } catch { return null; }
+  if (!raw) return null;
+  const d = JSON.parse(raw);
+  const existing = rooms.get(code);
+  if (existing && (existing.savedAt || 0) >= (d.savedAt || 0)) return existing;
+  const r = { ...d, sockets: existing ? existing.sockets : new Map(), voice: existing ? existing.voice : new Set() };
+  if (d.game) r.game = Object.assign(Object.create(Game.prototype), d.game);
+  rooms.set(code, r);
+  broadcast(r); // restarts the turn timer and bots
+  return r;
+}
+function forgetRoom(code) { rooms.delete(code); if (kv && kv.isReady) kv.del('room:' + code).catch(() => {}); }
+
 function newCode() {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let c;
@@ -80,6 +119,7 @@ function postChat(room, who, text) {
 }
 
 function broadcast(room) {
+  saveRoom(room);
   syncTimer(room);
   scheduleBots(room);
   for (const p of room.players) {
@@ -113,12 +153,14 @@ wss.on('connection', (ws) => {
   let room = null, me = null;
   const err = (m) => send(ws, { type: 'error', message: m });
 
-  ws.on('message', (raw) => {
+  ws.on('message', async (raw) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     const name = String(m.name || '').trim().slice(0, 16);
 
     if (m.type === 'create' || m.type === 'join' || m.type === 'resume') {
-      const code = m.type === 'create' ? newCode() : String(m.code || '').toUpperCase();
+      let code = m.type === 'create' ? newCode() : String(m.code || '').toUpperCase();
+      if (m.type === 'create' && kv && kv.isReady) while (await kv.exists('room:' + code)) code = newCode();
+      if (m.type !== 'create' && kv) await loadRoom(code); // picks up a room saved before a restart
       if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set(), chat: [], maxPlayers: 12, settings: { ...DEFAULT_SETTINGS } });
       const r = rooms.get(code);
       if (!r) return m.type === 'resume' ? send(ws, { type: 'resumeFailed' }) : err('No room with that code.');
@@ -193,7 +235,7 @@ wss.on('connection', (ws) => {
       if (d && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d) || d.length > 60000)) return err('That picture is too big.');
       me.avatar = d || null;
       for (const q of room.players) send(room.sockets.get(q.id), { type: 'avatars', avatars: { [me.id]: me.avatar } });
-      return;
+      return saveRoom(room);
     }
     if (m.type === 'react') {
       if (!REACTIONS.includes(m.emoji)) return;
@@ -207,7 +249,7 @@ wss.on('connection', (ws) => {
       const msg = { id: me.id, name: me.name, text, ts: now };
       room.chat.push(msg); if (room.chat.length > 150) room.chat.shift();
       for (const q of room.players) send(room.sockets.get(q.id), { type: 'chat', msg });
-      return;
+      return saveRoom(room);
     }
     if (m.type === 'leave') {
       if (room.game && room.game.phase !== 'over') return err('Cannot leave mid-game.');
@@ -215,7 +257,7 @@ wss.on('connection', (ws) => {
       room.sockets.delete(me.id);
       leaveVoice(room, me.id);
       if (room.hostId === me.id) room.hostId = room.players.find(q => !q.bot)?.id || null;
-      if (!room.players.some(q => !q.bot)) rooms.delete(room.code); else broadcast(room);
+      if (!room.players.some(q => !q.bot)) forgetRoom(room.code); else broadcast(room);
       room = me = null;
       return send(ws, { type: 'left' });
     }
@@ -249,8 +291,9 @@ wss.on('connection', (ws) => {
 });
 
 // Render stops the old server when a new version deploys: warn everyone so they know why the room closed.
-process.on('SIGTERM', () => {
-  for (const r of rooms.values()) for (const ws of r.sockets.values()) send(ws, { type: 'serverRestart' });
+process.on('SIGTERM', async () => {
+  await Promise.all([...rooms.values()].map(saveNow)); // save everything first so the new server can pick it up
+  for (const r of rooms.values()) for (const ws of r.sockets.values()) send(ws, { type: 'serverRestart', saved: !!kv });
   setTimeout(() => process.exit(0), 500);
 });
 

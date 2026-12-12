@@ -5,3 +5,15 @@ services:
     plan: free
     buildCommand: npm install
     startCommand: npm start
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: secret-fingler-rooms
+          property: connectionString
+  # Keeps rooms and games alive while a new version is deployed.
+  - type: keyvalue
+    name: secret-fingler-rooms
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # only reachable from our own Render services

@@ -127,7 +127,7 @@ const LINES = {
   plotByMe: ['I had no choice, it was all Plot!', 'Blame the deck, not me 🙄', 'They gave me two Plot cards, I swear'],
   loyalByMe: ['See? Loyal. You can trust me 🕊️', 'Told you I was good'],
   accuse: ['{x} is sus 👀', 'I don\'t trust {x}', 'Why did {x} do that?? 🤔', '{x}... really?'],
-  fail: ['Come on people, vote Ja!', 'Chaos is coming 😱', 'We need a government'],
+  fail: ['Come on people, vote Ya!', 'Chaos is coming 😱', 'We need a government'],
 };
 function chatFor(g, botId, ev) {
   const me = g.players.find(p => p.id === botId);

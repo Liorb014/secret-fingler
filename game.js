@@ -188,7 +188,7 @@ class Game {
         const v = anon ? null : { ja: this.alive.filter(p => this.votes[p.id]).map(p => p.name), nein: this.alive.filter(p => !this.votes[p.id]).map(p => p.name) };
         this.lastVotes = { ...this.votes };
         this.lastTally = { yes, no: this.alive.length - yes };
-        this.addLog(passed ? 'pass' : 'fail', `Vote ${passed ? 'passed' : 'failed'}: ${yes} Ja, ${this.alive.length - yes} Nein${passed ? '' : ` (failed votes: ${this.tracker + 1}/${this.settings.chaosAfter})`}`, { v });
+        this.addLog(passed ? 'pass' : 'fail', `Vote ${passed ? 'passed' : 'failed'}: ${yes} Ya, ${this.alive.length - yes} Nein${passed ? '' : ` (failed votes: ${this.tracker + 1}/${this.settings.chaosAfter})`}`, { v });
         this.emit('vote', { passed });
         if (!passed) return this.failElection(), null;
         this.lastMayor = this.mayor.id;
