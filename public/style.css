@@ -269,3 +269,20 @@ h1 { white-space: nowrap; }
 .badge.bot { background: #3a6ea5; }
 .xbtn { background: #7a3a3a; color: #fff; padding: 0 7px; min-height: 22px; font-size: .75rem; border-radius: 10px; }
 .notice { border: 2px solid var(--gold); background: #3a3020; }
+
+/* History */
+.log { max-height: 420px; font-size: .88rem; }
+.log .round { border: 1px solid #3a3542; border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: #221f28; }
+.log .round.current { border-color: var(--gold); }
+.log .rhead { background: #2f2a36; padding: 6px 10px; font-size: .9rem; display: flex; gap: 6px; align-items: center; }
+.log .rhead span { background: var(--gold); color: #000; font-weight: 800; font-size: .7rem; padding: 1px 7px; border-radius: 8px; }
+.log .le { display: flex; gap: 8px; padding: 6px 10px; border-left: 4px solid transparent; border-bottom: 0; }
+.log .le .li { flex: 0 0 20px; text-align: center; }
+.log .k-loyal { border-left-color: var(--loyal); background: rgba(61,139,214,.12); }
+.log .k-plot { border-left-color: var(--plot); background: rgba(208,73,58,.12); }
+.log .k-pass { border-left-color: #3a9a5b; } .log .k-fail { border-left-color: #7a3a3a; }
+.log .k-execute, .log .k-power, .log .k-investigate, .log .k-special { border-left-color: #b8a4e0; }
+.log .k-over { border-left-color: var(--gold); background: rgba(232,182,76,.15); font-size: 1rem; }
+.log .votes { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; font-size: .78rem; color: var(--muted); }
+.log .vj { color: #8fd6a6; } .log .vn { color: #e59a9a; }
+.log div { border-bottom: 0; }

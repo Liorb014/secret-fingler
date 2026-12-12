@@ -35,7 +35,7 @@ function send(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m
 // Restart the turn timer whenever the game moves on.
 function syncTimer(room) {
   const g = room.game;
-  const key = g ? `${g.phase}:${g.event.seq}:${g.log.length}` : null;
+  const key = g ? `${g.phase}:${g.event.seq}:${g.logSeq}` : null;
   if (key === room.timerKey) return;
   room.timerKey = key;
   clearTimeout(room.timer);
@@ -57,7 +57,7 @@ function scheduleBots(room) {
       if (line) setTimeout(() => postChat(room, b, line), 800 + Math.random() * 2500);
     }
   }
-  const key = `${g.phase}:${g.event.seq}:${g.log.length}:${Object.keys(g.votes).length}`;
+  const key = `${g.phase}:${g.event.seq}:${g.logSeq}:${Object.keys(g.votes).length}`;
   if (room.botKey === key) return;
   room.botKey = key;
   for (const id of g.actors()) {

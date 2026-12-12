@@ -291,6 +291,24 @@ function seatHtml(p, g, me, angle) {
   </div>`;
 }
 
+const LOG_ICON = { round: '🎩', nominate: '📜', pass: '✅', fail: '❌', loyal: '🕊️', plot: '🗡️', power: '⚡', investigate: '🔍',
+  special: '🗳️', execute: '💀', veto: '✋', info: 'ℹ️', timer: '⏰', over: '🏆' };
+const bold = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+function historyHtml(g) {
+  // Group entries into rounds, newest round at the bottom.
+  const rounds = [];
+  for (const e of g.log) {
+    if (typeof e === 'string') { rounds.length ? rounds[rounds.length - 1].items.push({ k: 'info', t: e }) : rounds.push({ head: null, items: [{ k: 'info', t: e }] }); continue; }
+    if (e.k === 'round' || !rounds.length) rounds.push({ r: e.r, head: e.k === 'round' ? e : null, items: [] });
+    if (e.k !== 'round') rounds[rounds.length - 1].items.push(e);
+  }
+  return rounds.map((rd, i) => `<div class="round ${i === rounds.length - 1 ? 'current' : ''}">
+    ${rd.head ? `<div class="rhead"><span>Round ${rd.r}</span>${LOG_ICON.round} ${bold(rd.head.t)}</div>` : ''}
+    ${rd.items.map(e => `<div class="le k-${e.k}"><span class="li">${LOG_ICON[e.k] || '•'}</span><div>${bold(e.t)}
+      ${e.v ? `<div class="votes"><span class="vj">👍 ${e.v.ja.map(esc).join(', ') || '—'}</span><span class="vn">👎 ${e.v.nein.map(esc).join(', ') || '—'}</span></div>` : ''}</div></div>`).join('')}
+  </div>`).join('');
+}
+
 function renderGame() {
   const g = state.game;
   const me = g.players.find(p => p.id === state.you);
@@ -307,7 +325,7 @@ function renderGame() {
         ${actionHtml}
         <div class="table-wrap n${Math.min(n, 20)}"><div class="table">${boardHtml(g)}</div>${seats}</div>
       </div>
-      <div>${roleCard(me, g)}<div class="panel"><h2>History</h2><div class="log" id="log">${g.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></div></div>
+      <div>${roleCard(me, g)}<div class="panel"><h2>History</h2><div class="log" id="log">${historyHtml(g)}</div></div></div>
     </div>`;
   const log = document.getElementById('log'); log.scrollTop = log.scrollHeight;
   if (g.deadline) {
