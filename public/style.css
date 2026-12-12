@@ -259,3 +259,4 @@ h1 { white-space: nowrap; }
   #voiceBar { gap: 5px; } #voiceBar span { font-size: .75rem; }
   #voiceBar button { padding: 6px 8px; min-height: 36px; font-size: .78rem; }
 }
+.table-wrap { margin-top: 44px; }
