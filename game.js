@@ -21,7 +21,8 @@ function cleanSettings(s = {}) {
   if ([2, 3, 4].includes(+s.chaosAfter)) o.chaosAfter = +s.chaosAfter;
   for (const k of ['veto', 'revealOnElimination', 'anonymousVotes', 'anthem']) if (typeof s[k] === 'boolean') o[k] = s[k];
   if (['auto', 'always', 'never'].includes(s.finglerKnows)) o.finglerKnows = s.finglerKnows;
-  if ([0, 30, 60, 90, 120].includes(+s.turnTimer)) o.turnTimer = +s.turnTimer;
+  const tt = Math.round(+s.turnTimer / 5) * 5; // 0 = off, otherwise 15s to 5 minutes in 5s steps
+  if (tt === 0 || (tt >= 15 && tt <= 300)) o.turnTimer = tt;
   return o;
 }
 

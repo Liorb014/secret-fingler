@@ -286,3 +286,7 @@ h1 { white-space: nowrap; }
 .log .votes { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; font-size: .78rem; color: var(--muted); }
 .log .vj { color: #8fd6a6; } .log .vn { color: #e59a9a; }
 .log div { border-bottom: 0; }
+
+.timerrow { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; }
+.timerrow input { flex: 1; margin: 0; padding: 0; accent-color: var(--gold); }
+.timerrow b { min-width: 70px; text-align: right; color: var(--gold); }

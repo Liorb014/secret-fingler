@@ -109,7 +109,6 @@ function renderHome() {
 }
 
 const SETTINGS_UI = [
-  ['turnTimer', 'Turn timer', [[0, 'Off'], [30, '30s'], [60, '60s'], [90, '90s'], [120, '2 min']], 'Random move if someone takes too long.'],
   ['chaosAfter', 'Chaos after failed votes', [[2, '2'], [3, '3'], [4, '4']], 'Top decree is enacted automatically.'],
   ['veto', 'Veto power', [[true, 'On'], [false, 'Off']], 'Unlocks after 5 Plot decrees.'],
   ['finglerKnows', 'Fingler knows the Pacifists', [['auto', 'Small games'], ['always', 'Always'], ['never', 'Never']], 'Small games = 5 or 6 players.'],
@@ -118,9 +117,12 @@ const SETTINGS_UI = [
   ['anthem', 'Anthem when a Loyalist is eliminated', [[true, 'On'], [false, 'Off']], 'Playing it tells everyone the player was a Loyalist.'],
 ];
 
+const fmtTime = (v) => v == 0 ? 'Off' : v < 60 ? v + 's' : Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') + ' min';
 function settingsHtml(editable) {
   const s = state.settings;
-  return SETTINGS_UI.map(([k, label, opts, hint]) => `<div class="setting"><div><b>${label}</b>${hint ? `<div class="muted small">${hint}</div>` : ''}</div>
+  return `<div class="setting"><div><b>Turn timer</b><div class="muted small">Random move if someone takes too long. Slide to the left for off.</div></div>
+    <div class="timerrow"><input type="range" id="timerSlider" min="10" max="300" step="5" value="${s.turnTimer || 10}" ${editable ? '' : 'disabled'}>
+    <b id="timerVal">${fmtTime(s.turnTimer)}</b></div></div>` + SETTINGS_UI.map(([k, label, opts, hint]) => `<div class="setting"><div><b>${label}</b>${hint ? `<div class="muted small">${hint}</div>` : ''}</div>
     <div class="seg">${opts.map(([v, t]) => `<button class="${s[k] === v ? 'on' : ''}" ${editable ? `data-set="${k}" data-val='${JSON.stringify(v)}'` : 'disabled'}>${t}</button>`).join('')}</div></div>`).join('');
 }
 
@@ -156,6 +158,12 @@ function renderLobby() {
   document.querySelectorAll('[data-botlevel]').forEach(b => b.onclick = () => { botLevel = b.dataset.botlevel; localStorage.setItem('fingler-botlevel', botLevel); render(); });
   document.querySelectorAll('[data-rmbot]').forEach(b => b.onclick = () => send({ type: 'removeBot', id: b.dataset.rmbot }));
   document.querySelectorAll('[data-max]').forEach(b => b.onclick = () => send({ type: 'setMax', value: state.maxPlayers + Number(b.dataset.max) }));
+  const ts = document.getElementById('timerSlider');
+  if (ts && isHost) {
+    const val = () => (+ts.value <= 10 ? 0 : Math.max(15, +ts.value)); // far left = off
+    ts.oninput = () => { document.getElementById('timerVal').textContent = fmtTime(val()); };
+    ts.onchange = () => send({ type: 'settings', settings: { turnTimer: val() } });
+  }
   document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => send({ type: 'settings', settings: { [b.dataset.set]: JSON.parse(b.dataset.val) } }));
 }
 
