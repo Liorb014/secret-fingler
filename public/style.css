@@ -290,3 +290,17 @@ h1 { white-space: nowrap; }
 .timerrow { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; }
 .timerrow input { flex: 1; margin: 0; padding: 0; accent-color: var(--gold); }
 .timerrow b { min-width: 70px; text-align: right; color: var(--gold); }
+
+/* Keep seats inside the left column on computers so they never touch the history */
+@media (min-width: 800px) {
+  .layout { gap: 32px; }
+  .table-wrap { width: 76%; margin-left: auto; margin-right: auto; }
+}
+@media (min-width: 800px) {
+  main { max-width: 1280px; }
+  .layout { grid-template-columns: 1.9fr 1fr; }
+  .table-wrap { width: 84%; }
+}
+.table-wrap[class*=" n1"] .seat { width: 84px; }
+.table-wrap .seat.office { width: 160px; }
+@media (max-width: 600px) { .table-wrap[class*=" n1"] .seat { width: 70px; } .table-wrap .seat.office { width: 116px; } }
