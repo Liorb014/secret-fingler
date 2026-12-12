@@ -19,7 +19,7 @@ Open http://localhost:3000, create a room, and share the link or 4-letter code. 
   |---|---|---|---|---|---|---|---|---|---|
   | Loyalists | 3 | 4 | 4 | 5 | 5 | 6 | 6 | 7 | n/2+1 (rounded down) |
   | Pacifists | 1 | 1 | 2 | 2 | 3 | 3 | 4 | 4 | the rest minus the Fingler |
-- **Each round:** the Mayor nominates a Deputy and everyone votes Aye or Nay. If it passes, the Mayor draws 3 decrees, discards 1, and the Deputy enacts 1 of the remaining 2.
+- **Each round:** the Mayor nominates a Deputy and everyone votes Ja! or Nein!. If it passes, the Mayor draws 3 decrees, discards 1, and the Deputy enacts 1 of the remaining 2.
 - **Failed votes:** three failed votes in a row enact the top decree automatically.
 - **Term limits:** the last elected Deputy (and the last Mayor, with more than 5 players alive) can't be nominated as Deputy.
 - **Powers:** some Plot decrees give the Mayor a power: peek at the next 3 decrees, investigate a player's team, call a special election, or eliminate a player.

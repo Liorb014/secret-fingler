@@ -211,8 +211,8 @@ function actionPanel(g, me) {
       return '';
     case 'vote':
       return `<div class="panel action"><h2>Vote: ${esc(mayor.name)} as Mayor, ${esc(deputy.name)} as Deputy</h2>
-        ${g.myVote !== undefined ? `<p>You voted <b>${g.myVote ? 'Aye' : 'Nay'}</b>. You can change it until everyone votes.</p>` : ''}
-        <div class="row"><button data-vote="1" class="${g.myVote === true ? 'chosen' : ''}">👍 Aye</button><button data-vote="0" class="secondary ${g.myVote === false ? 'chosen' : ''}">👎 Nay</button></div>
+        ${g.myVote !== undefined ? `<p>You voted <b>${g.myVote ? 'Ja!' : 'Nein!'}</b>. You can change it until everyone votes.</p>` : ''}
+        <div class="row"><button data-vote="1" class="${g.myVote === true ? 'chosen' : ''}">👍 Ja!</button><button data-vote="0" class="secondary ${g.myVote === false ? 'chosen' : ''}">👎 Nein!</button></div>
         <p class="muted">${g.players.filter(p => p.voted).length}/${g.players.filter(p => p.alive).length} voted</p></div>`;
     case 'mayorDiscard':
       if (isMayor) return `<div class="panel action"><h2>Tap a decree to discard it</h2>${cards(g.hand, 'discard')}<p class="muted">The other two go to ${esc(deputy.name)}.</p></div>`;

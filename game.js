@@ -175,10 +175,10 @@ class Game {
         const yes = Object.values(this.votes).filter(Boolean).length;
         const passed = yes > this.alive.length / 2;
         const tally = this.settings.anonymousVotes ? ''
-          : this.alive.map(p => `${p.name}: ${this.votes[p.id] ? 'Aye' : 'Nay'}`).join(', ');
+          : this.alive.map(p => `${p.name}: ${this.votes[p.id] ? 'Ja!' : 'Nein!'}`).join(', ');
         this.lastVotes = { ...this.votes };
         this.lastTally = { yes, no: this.alive.length - yes };
-        this.addLog(`Vote ${passed ? 'passed' : 'failed'} (${yes} Aye, ${this.alive.length - yes} Nay). ${tally}`);
+        this.addLog(`Vote ${passed ? 'passed' : 'failed'} (${yes} Ja, ${this.alive.length - yes} Nein). ${tally}`);
         this.emit('vote', { passed });
         if (!passed) return this.failElection(), null;
         this.lastMayor = this.mayor.id;

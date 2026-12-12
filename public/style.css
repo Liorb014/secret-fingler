@@ -178,9 +178,9 @@ button.chosen { outline: 3px solid #fff; }
 #reactRow { display: flex; gap: 2px; overflow-x: auto; background: rgba(21,19,26,.92); border-radius: 22px; padding: 3px 6px; pointer-events: auto;
   scrollbar-width: none; max-width: calc(100% - 64px); margin: 0 auto; }
 #reactRow::-webkit-scrollbar { display: none; }
-.react { background: transparent; padding: 2px 4px; min-height: 36px; font-size: 1.35rem; border-radius: 50%; flex: 0 0 auto; }
+.react { background: transparent; padding: 2px 3px; min-height: 30px; font-size: 1.05rem; border-radius: 50%; flex: 0 0 auto; }
 .react:active { transform: scale(1.3); }
-.chatbtn { pointer-events: auto; position: relative; border-radius: 50%; width: 50px; height: 50px; padding: 0; font-size: 1.4rem; flex: 0 0 auto; }
+.chatbtn { pointer-events: auto; position: relative; border-radius: 50%; width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 1.2rem; flex: 0 0 auto; }
 .badge-n { position: absolute; top: -4px; right: -4px; background: #d0493a; color: #fff; font-size: .7rem; border-radius: 10px; padding: 1px 6px; }
 .chatbox { pointer-events: auto; position: fixed; right: 10px; bottom: 120px; width: min(360px, calc(100vw - 20px)); height: min(440px, 60vh);
   background: var(--panel); border: 1px solid #4a4453; border-radius: 14px; display: none; flex-direction: column; padding: 10px; z-index: 8;
@@ -192,7 +192,7 @@ button.chosen { outline: 3px solid #fff; }
 .cmsg { display: flex; gap: 8px; padding: 5px 0; } .cmsg.mine b { color: var(--gold); }
 .cav { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; background-color: #4a4453; display: flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 800; }
 #chatForm { display: flex; gap: 6px; margin-top: 6px; } #chatForm input { margin: 0; } #chatForm button { padding: 8px 12px; }
-.floatEmoji { position: fixed; transform: translate(-50%, -50%); font-size: 2.6rem; z-index: 15; pointer-events: none; animation: floatUp 2.6s ease-out forwards; }
+.floatEmoji { position: fixed; transform: translate(-50%, -50%); font-size: 1.7rem; z-index: 15; pointer-events: none; animation: floatUp 2.6s ease-out forwards; }
 @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, -20%) scale(.4); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.3); }
   100% { opacity: 0; transform: translate(-50%, -220%) scale(1); } }
 .chatBubble { position: fixed; transform: translate(-50%, -100%); background: #fff; color: #111; font-size: .8rem; padding: 4px 8px; border-radius: 10px;
