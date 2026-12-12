@@ -71,6 +71,8 @@ class Game {
     this.winner = null;
     this.winReason = '';
     this.log = [];
+    this.history = []; // [{mayor, deputy, card, drawn, passed}] for bots' reasoning (never sent to clients)
+    this.investigations = [];
     this.phase = 'nominate';
     this.addLog(`${this.mayor.name} is the first Mayor.`);
   }
@@ -188,6 +190,7 @@ class Game {
         if (this.plotDecrees >= 3) this.addLog(`${this.deputy.name} is confirmed not to be the Fingler.`);
         this.ensureDeck();
         this.hand = this.deck.splice(0, 3);
+        this.drawn = this.hand.slice();
         this.phase = 'mayorDiscard';
         return null;
       }
@@ -212,7 +215,9 @@ class Game {
         if (action !== 'enact' || !isDeputy) return 'Not your move';
         const i = Number(arg);
         if (!(i >= 0 && i < this.hand.length)) return 'Bad card';
+        const passed = this.hand.slice();
         const card = this.hand.splice(i, 1)[0];
+        this.history.push({ mayor: this.mayor.id, deputy: me.id, card, drawn: this.drawn, passed });
         this.discard.push(...this.hand);
         this.hand = [];
         this.enact(card, false);
@@ -244,6 +249,7 @@ class Game {
         if (!tp || !tp.alive || target === pi || tp.investigated) return 'Pick someone else';
         tp.investigated = true;
         this.investigation = { by: me.id, target: tp.id, team: this.team(tp) };
+        this.investigations.push(this.investigation);
         this.phase = 'investigateResult';
         this.addLog(`${me.name} investigated ${tp.name}'s loyalty.`);
         return null;

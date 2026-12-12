@@ -262,3 +262,9 @@ h1 { white-space: nowrap; }
 .table-wrap { margin-top: 44px; }
 .mutebtn { background: #4a4453; padding: 0; width: 40px; min-height: 40px; height: 40px; border-radius: 50%; font-size: 1.2rem; flex: 0 0 40px; }
 .mutebtn.on { background: #d0493a; }
+
+.botadd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; padding: 10px; background: #1f1c25; border-radius: 10px; }
+.botadd > b { flex: 1 0 100%; font-size: .9rem; }
+.botadd #addBot { flex: 1; }
+.badge.bot { background: #3a6ea5; }
+.xbtn { background: #7a3a3a; color: #fff; padding: 0 7px; min-height: 22px; font-size: .75rem; border-radius: 10px; }

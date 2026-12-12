@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
+const Bots = require('./bots');
 const { Game, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_SETTINGS, cleanSettings } = require('./game');
 
 const PORT = process.env.PORT || 3000;
@@ -44,12 +45,46 @@ function syncTimer(room) {
   room.timer = setTimeout(() => { room.timerKey = null; g.autoAct(); broadcast(room); }, secs * 1000);
 }
 
+// Bots take their turn after a short, human-ish pause.
+function scheduleBots(room) {
+  const g = room.game;
+  if (!g || g.phase === 'over') return;
+  // Table talk after something happens.
+  if (g.event.seq !== room.botChatSeq) {
+    room.botChatSeq = g.event.seq;
+    for (const b of room.players.filter(p => p.bot)) {
+      const line = Bots.chatFor(g, b.id, g.event);
+      if (line) setTimeout(() => postChat(room, b, line), 800 + Math.random() * 2500);
+    }
+  }
+  const key = `${g.phase}:${g.event.seq}:${g.log.length}:${Object.keys(g.votes).length}`;
+  if (room.botKey === key) return;
+  room.botKey = key;
+  for (const id of g.actors()) {
+    const b = room.players.find(p => p.id === id && p.bot);
+    if (!b) continue;
+    const delay = (g.phase === 'vote' ? 1200 : 1800) + Math.random() * 2200;
+    setTimeout(() => {
+      if (room.game !== g || g.phase === 'over' || !g.actors().includes(id)) return;
+      const d = Bots.decide(g, id, b.bot);
+      if (d && !g.act(id, d[0], d[1])) broadcast(room);
+    }, delay);
+  }
+}
+
+function postChat(room, who, text) {
+  const msg = { id: who.id, name: who.name, text, ts: Date.now() };
+  room.chat.push(msg); if (room.chat.length > 150) room.chat.shift();
+  for (const q of room.players) send(room.sockets.get(q.id), { type: 'chat', msg });
+}
+
 function broadcast(room) {
   syncTimer(room);
+  scheduleBots(room);
   for (const p of room.players) {
     send(room.sockets.get(p.id), {
       type: 'state', code: room.code, you: p.id, host: room.hostId, maxPlayers: room.maxPlayers, limits: [MIN_PLAYERS, MAX_PLAYERS], settings: room.settings,
-      lobby: room.players.map(q => ({ id: q.id, name: q.name, online: room.sockets.has(q.id) })),
+      lobby: room.players.map(q => ({ id: q.id, name: q.name, online: !!q.bot || room.sockets.has(q.id), bot: q.bot || null })),
       game: room.game ? room.game.view(p.id) : null,
       voice: [...room.voice],
     });
@@ -107,6 +142,20 @@ wss.on('connection', (ws) => {
       try { room.game = new Game(room.players, room.settings); } catch (e) { return err(e.message); }
       return broadcast(room);
     }
+    if (m.type === 'addBot' || m.type === 'removeBot') {
+      if (me.id !== room.hostId) return err('Only the host can add or remove bots.');
+      if (room.game && room.game.phase !== 'over') return err('Bots can only change between games.');
+      if (m.type === 'removeBot') {
+        room.players = room.players.filter(q => !(q.bot && q.id === m.id));
+        return broadcast(room);
+      }
+      if (room.players.length >= room.maxPlayers) return err('The room is full. Raise the max players first.');
+      const level = Bots.LEVELS.includes(m.level) ? m.level : 'normal';
+      const used = new Set(room.players.map(q => q.name.toLowerCase()));
+      const name = (Bots.BOT_NAMES.find(n => !used.has(n.toLowerCase()) && !used.has((n + ' 🤖').toLowerCase())) || 'Bot' + room.players.length) + ' 🤖';
+      room.players.push({ id: crypto.randomUUID(), name, token: null, bot: level });
+      return broadcast(room);
+    }
     if (m.type === 'setMax') {
       if (me.id !== room.hostId) return err('Only the host can change the limit.');
       const v = Math.round(Number(m.value));
@@ -146,8 +195,8 @@ wss.on('connection', (ws) => {
       room.players = room.players.filter(q => q.id !== me.id);
       room.sockets.delete(me.id);
       leaveVoice(room, me.id);
-      if (room.hostId === me.id) room.hostId = room.players[0]?.id || null;
-      if (!room.players.length) rooms.delete(room.code); else broadcast(room);
+      if (room.hostId === me.id) room.hostId = room.players.find(q => !q.bot)?.id || null;
+      if (!room.players.some(q => !q.bot)) rooms.delete(room.code); else broadcast(room);
       room = me = null;
       return send(ws, { type: 'left' });
     }

@@ -1,7 +1,7 @@
 // Secret Fingler browser client.
 const app = document.getElementById('app');
 const roomInfo = document.getElementById('roomInfo');
-var state = null; const avatars = {}; let ws, roleShown = false, lastSeq = -1, lastActor = false, prevVoted = null;
+var state = null; let botLevel = localStorage.getItem('fingler-botlevel') || 'normal'; const avatars = {}; let ws, roleShown = false, lastSeq = -1, lastActor = false, prevVoted = null;
 const saved = () => JSON.parse(localStorage.getItem('fingler') || 'null');
 
 const ROLE = { loyal: 'Loyalist', pacifist: 'Pacifist', fingler: 'The Fingler' };
@@ -131,8 +131,10 @@ function renderLobby() {
       <div class="row"><button class="secondary" id="copy">Copy link</button><button class="secondary" data-open-look>👤 Profile picture & looks</button></div>
       <div class="players" style="margin:12px 0">${state.lobby.map(p => `
         <div class="player ${p.id === state.you ? 'me' : ''}" data-seat="${p.id}"><div class="lavatar pfp" ${avatarStyle(p.id)}>${avatars[p.id] ? '' : esc(p.name[0].toUpperCase())}</div><div class="name">${esc(p.name)}</div>
-        <div class="badges">${p.id === state.host ? '<span class="badge mayor">Host</span>' : ''}${state.voice.includes(p.id) ? '<span class="badge">🎙️</span>' : ''}${p.online ? '' : '<span class="badge">offline</span>'}</div></div>`).join('')}
+        <div class="badges">${p.bot ? `<span class="badge bot">🤖 ${p.bot[0].toUpperCase() + p.bot.slice(1)}</span>` : ''}${p.bot && isHost ? `<button class="xbtn" data-rmbot="${p.id}" title="Remove bot">✕</button>` : ''}${p.id === state.host ? '<span class="badge mayor">Host</span>' : ''}${state.voice.includes(p.id) ? '<span class="badge">🎙️</span>' : ''}${p.online ? '' : '<span class="badge">offline</span>'}</div></div>`).join('')}
       </div>
+      ${isHost ? `<div class="botadd"><b>Add a bot</b><div class="seg">${['easy', 'normal', 'smart'].map(l => `<button class="${botLevel === l ? 'on' : ''}" data-botlevel="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>
+        <button class="secondary" id="addBot" ${n >= state.maxPlayers ? 'disabled' : ''}>🤖 Add bot</button></div>` : ''}
       ${isHost ? `<button id="start" ${n < 5 ? 'disabled' : ''}>Start game</button>
         ${n < 5 ? `<p class="muted">Need ${5 - n} more player(s).</p>` : ''}`
       : '<p class="muted">Waiting for the host to start…</p>'}
@@ -143,6 +145,9 @@ function renderLobby() {
   document.getElementById('copy').onclick = () => navigator.clipboard?.writeText(link).then(() => toast('Link copied'));
   document.getElementById('leave').onclick = () => send({ type: 'leave' });
   if (isHost) document.getElementById('start').onclick = () => send({ type: 'start' });
+  document.getElementById('addBot')?.addEventListener('click', () => send({ type: 'addBot', level: botLevel }));
+  document.querySelectorAll('[data-botlevel]').forEach(b => b.onclick = () => { botLevel = b.dataset.botlevel; localStorage.setItem('fingler-botlevel', botLevel); render(); });
+  document.querySelectorAll('[data-rmbot]').forEach(b => b.onclick = () => send({ type: 'removeBot', id: b.dataset.rmbot }));
   document.querySelectorAll('[data-max]').forEach(b => b.onclick = () => send({ type: 'setMax', value: state.maxPlayers + Number(b.dataset.max) }));
   document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => send({ type: 'settings', settings: { [b.dataset.set]: JSON.parse(b.dataset.val) } }));
 }
