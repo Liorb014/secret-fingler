@@ -260,3 +260,5 @@ h1 { white-space: nowrap; }
   #voiceBar button { padding: 6px 8px; min-height: 36px; font-size: .78rem; }
 }
 .table-wrap { margin-top: 44px; }
+.mutebtn { background: #4a4453; padding: 0; width: 40px; min-height: 40px; height: 40px; border-radius: 50%; font-size: 1.2rem; flex: 0 0 40px; }
+.mutebtn.on { background: #d0493a; }

@@ -141,7 +141,7 @@ const Voice = (() => {
     const pop = document.createElement('div'); pop.id = 'volPop'; pop.className = 'volpop';
     pop.innerHTML = `<div class="chathead"><b>🔊 ${esc(name)}</b><button class="icon" data-close>✕</button></div>
       <div class="mixrow" style="border:0">
-        <span data-mute>${v === 0 ? '🔇' : '🔊'}</span>
+        <button class="mutebtn ${v === 0 ? 'on' : ''}" data-mute title="Mute / unmute">${v === 0 ? '🔇' : '🔊'}</button>
         <input type="range" min="0" max="3" step="0.01" value="${v}">
         <span class="mixpct">${Math.round(v * 100)}%</span></div>
       ${stream ? '' : '<p class="muted small">Join voice to hear players.</p>'}`;
@@ -153,12 +153,14 @@ const Voice = (() => {
       pop.querySelector('input').value = val;
       pop.querySelector('.mixpct').textContent = Math.round(val * 100) + '%';
       pop.querySelector('[data-mute]').textContent = val == 0 ? '🔇' : '🔊';
+      pop.querySelector('[data-mute]').classList.toggle('on', val == 0);
       window.render && window.render();
     };
     pop.oninput = (e) => sync(Number(e.target.value));
     pop.onclick = (e) => {
       e.stopPropagation();
       if (e.target.closest('[data-close]')) return closePop();
+      if (e.target.closest('[data-mute]')) { const cur = volOf(id); if (cur) vols['_prev_' + id] = cur; return sync(cur ? 0 : (vols['_prev_' + id] || 1)); }
     };
     document.body.appendChild(pop);
   }
