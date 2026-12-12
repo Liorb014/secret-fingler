@@ -62,6 +62,8 @@ function leaveVoice(room, id) {
   broadcast(room);
 }
 
+const REACTIONS = ['😡', '😄', '😎', '💩', '😢', '🤔', '😱', '🤣', '🤫', '👀', '🔥', '🤡', '🙏', '🫡', '🤥', '☝️'];
+
 const wss = new WebSocketServer({ server });
 wss.on('connection', (ws) => {
   let room = null, me = null;
@@ -73,7 +75,7 @@ wss.on('connection', (ws) => {
 
     if (m.type === 'create' || m.type === 'join' || m.type === 'resume') {
       const code = m.type === 'create' ? newCode() : String(m.code || '').toUpperCase();
-      if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set(), maxPlayers: 12, settings: { ...DEFAULT_SETTINGS } });
+      if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set(), chat: [], maxPlayers: 12, settings: { ...DEFAULT_SETTINGS } });
       const r = rooms.get(code);
       if (!r) return err('No room with that code.');
       let p = m.token && r.players.find(q => q.token === m.token);
@@ -92,6 +94,8 @@ wss.on('connection', (ws) => {
       r.sockets.set(p.id, ws);
       room = r; me = p;
       send(ws, { type: 'joined', code, token: p.token });
+      send(ws, { type: 'avatars', avatars: Object.fromEntries(r.players.filter(q => q.avatar).map(q => [q.id, q.avatar])) });
+      send(ws, { type: 'chatHistory', messages: r.chat });
       return broadcast(r);
     }
 
@@ -115,6 +119,27 @@ wss.on('connection', (ws) => {
       if (room.game && room.game.phase !== 'over') return err('Settings are locked during a game.');
       room.settings = cleanSettings({ ...room.settings, ...m.settings });
       return broadcast(room);
+    }
+    if (m.type === 'avatar') {
+      const d = String(m.data || '');
+      if (d && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d) || d.length > 60000)) return err('That picture is too big.');
+      me.avatar = d || null;
+      for (const q of room.players) send(room.sockets.get(q.id), { type: 'avatars', avatars: { [me.id]: me.avatar } });
+      return;
+    }
+    if (m.type === 'react') {
+      if (!REACTIONS.includes(m.emoji)) return;
+      const now = Date.now(); if (now - (me.lastReact || 0) < 600) return; me.lastReact = now;
+      for (const q of room.players) send(room.sockets.get(q.id), { type: 'reaction', id: me.id, emoji: m.emoji });
+      return;
+    }
+    if (m.type === 'chat') {
+      const text = String(m.text || '').trim().slice(0, 300);
+      const now = Date.now(); if (!text || now - (me.lastChat || 0) < 400) return; me.lastChat = now;
+      const msg = { id: me.id, name: me.name, text, ts: now };
+      room.chat.push(msg); if (room.chat.length > 150) room.chat.shift();
+      for (const q of room.players) send(room.sockets.get(q.id), { type: 'chat', msg });
+      return;
     }
     if (m.type === 'leave') {
       if (room.game && room.game.phase !== 'over') return err('Cannot leave mid-game.');

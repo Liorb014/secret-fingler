@@ -1,13 +1,15 @@
 // Secret Fingler browser client.
 const app = document.getElementById('app');
 const roomInfo = document.getElementById('roomInfo');
-var state = null; let ws, roleShown = false, lastSeq = -1, lastActor = false, prevVoted = null;
+var state = null; const avatars = {}; let ws, roleShown = false, lastSeq = -1, lastActor = false, prevVoted = null;
 const saved = () => JSON.parse(localStorage.getItem('fingler') || 'null');
 
 const ROLE = { loyal: 'Loyalist', pacifist: 'Pacifist', fingler: 'The Fingler' };
 const POWER = { peek: 'Peek', investigate: 'Investigate', special: 'Special election', execute: 'Eliminate' };
 const POWER_ICON = { peek: '👁️', investigate: '🔍', special: '🗳️', execute: '💀' };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function avatarStyle(id) { return avatars[id] ? `style="background-image:url('${avatars[id]}')"` : ''; }
 
 function toast(msg) {
   const t = document.getElementById('toast');
@@ -29,11 +31,15 @@ function connect() {
       localStorage.setItem('fingler', JSON.stringify({ code: m.code, token: m.token }));
       history.replaceState(null, '', '?room=' + m.code);
       Voice.onReconnect();
-    } else if (m.type === 'state') { const first = !state; state = m; sounds(first); render(); Voice.ui(); }
+    } else if (m.type === 'state') { const first = !state; state = m; sounds(first); render(); Voice.ui(); Social.ui(); }
+    else if (m.type === 'avatars') { Object.assign(avatars, m.avatars); if (state) render(); }
+    else if (m.type === 'reaction') Social.showReaction(m.id, m.emoji);
+    else if (m.type === 'chat') Social.addChat(m.msg);
+    else if (m.type === 'chatHistory') Social.setChat(m.messages);
     else if (['voicePeers', 'signal', 'voiceLeft'].includes(m.type)) Voice.onMessage(m).catch(console.error);
     else if (m.type === 'error') toast(m.message);
     else if (m.type === 'resumeFailed' || m.type === 'left') {
-      Voice.reset(); localStorage.removeItem('fingler'); state = null; history.replaceState(null, '', '/'); render(); Voice.ui();
+      Voice.reset(); localStorage.removeItem('fingler'); state = null; history.replaceState(null, '', '/'); render(); Voice.ui(); Social.ui();
     }
   };
   ws.onclose = () => { toast('Connection lost, reconnecting…'); setTimeout(connect, 1500); };
@@ -74,7 +80,7 @@ function banner(text) {
 function render() {
   clearInterval(render.timer);
   if (!state) return renderHome();
-  roomInfo.innerHTML = `Room <b>${esc(state.code)}</b>`;
+  roomInfo.innerHTML = `<span class="roomword">Room </span><b>${esc(state.code)}</b>`;
   if (!state.game) return renderLobby();
   renderGame();
 }
@@ -122,9 +128,9 @@ function renderLobby() {
         <button class="secondary" data-max="-1">−</button><b style="text-align:center">${state.maxPlayers}</b><button class="secondary" data-max="1">+</button></div>` : ''}
       ${n >= 5 ? `<p class="muted">${n} players: ${loyal} Loyalists, ${n - loyal - 1} Pacifist(s) and the Fingler.</p>` : ''}
       <p class="muted">Share this link: <br><b style="word-break:break-all">${esc(link)}</b></p>
-      <button class="secondary" id="copy">Copy link</button>
+      <div class="row"><button class="secondary" id="copy">Copy link</button><button class="secondary" data-open-look>👤 Profile picture & looks</button></div>
       <div class="players" style="margin:12px 0">${state.lobby.map(p => `
-        <div class="player ${p.id === state.you ? 'me' : ''}"><div class="name">${esc(p.name)}</div>
+        <div class="player ${p.id === state.you ? 'me' : ''}" data-seat="${p.id}"><div class="lavatar pfp" ${avatarStyle(p.id)}>${avatars[p.id] ? '' : esc(p.name[0].toUpperCase())}</div><div class="name">${esc(p.name)}</div>
         <div class="badges">${p.id === state.host ? '<span class="badge mayor">Host</span>' : ''}${state.voice.includes(p.id) ? '<span class="badge">🎙️</span>' : ''}${p.online ? '' : '<span class="badge">offline</span>'}</div></div>`).join('')}
       </div>
       ${isHost ? `<button id="start" ${n < 5 ? 'disabled' : ''}>Start game</button>
@@ -257,9 +263,11 @@ function seatHtml(p, g, me, angle) {
   const showRole = p.role && (g.phase === 'over' || (roleShown && p.id !== me.id) || (!p.alive && g.settings.revealOnElimination));
   const job = p.mayor ? '<div class="job mayor">🎩 Mayor</div>' : p.deputy ? '<div class="job deputy">📜 Deputy</div>'
     : p.termLimited && g.phase === 'nominate' ? '<div class="job limited">Term-limited</div>' : '';
-  return `<div class="seat ${p.id === me.id ? 'me' : ''} ${p.alive ? '' : 'dead'} ${pickable ? 'pickable' : ''} ${acting ? 'acting' : ''}"
-      style="left:${x}%;top:${y}%" ${pickable ? `data-pick="${p.id}"` : ''}>
-    <div class="avatar ${showRole ? 'r-' + p.role : ''}">${p.alive ? esc(p.name[0].toUpperCase()) : '💀'}
+  const office = p.mayor || p.deputy ? 'office' : '';
+  const pic = avatars[p.id];
+  return `<div class="seat ${office} ${p.id === me.id ? 'me' : ''} ${p.alive ? '' : 'dead'} ${pickable ? 'pickable' : ''} ${acting ? 'acting' : ''}"
+      style="left:${x}%;top:${y}%" data-seat="${p.id}" ${pickable ? `data-pick="${p.id}"` : ''}>
+    <div class="avatar pfp ${showRole ? 'r-' + p.role : ''}" ${pic ? avatarStyle(p.id) : ''}>${!p.alive ? '<span class="skull">💀</span>' : pic ? '' : esc(p.name[0].toUpperCase())}
       ${g.phase === 'vote' && p.alive ? `<span class="vbubble ${p.voted ? 'done' : ''}">${p.voted ? '✔' : '…'}</span>` : ''}
       ${lv ? `<span class="vbubble ${lv}">${lv === 'aye' ? '👍' : '👎'}</span>` : ''}
       ${state.voice.includes(p.id) ? '<span class="mic">🎙️</span>' : ''}
@@ -303,6 +311,7 @@ app.addEventListener('click', (e) => {
   Sound.play('click');
   const d = el.dataset;
   if (el.id === 'role') { roleShown = !roleShown; return render(); }
+  if (d.openLook !== undefined) return Social.openLook();
   if (d.pick && pick) {
     const name = state.game.players.find(p => p.id === d.pick).name;
     if (pick.action === 'execute' && !confirm(`Eliminate ${name}?`)) return;
