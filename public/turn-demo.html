@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"><title>Your turn styles</title></head>
+<body style="background:#1d1a22"><div style="padding:20px;display:flex;gap:10px;flex-wrap:wrap">
+<button onclick="show('slam')">1 Slam</button><button onclick="show('flip')">2 Flip</button><button onclick="show('spin')">3 Spin</button><button onclick="show('drop')">4 Drop</button><button onclick="show('combo')">Chosen</button></div>
+<script>
+function show(s) {
+  document.querySelector('.yt')?.remove();
+  const d = document.createElement('div'); d.className = 'yt s-' + s;
+  d.innerHTML = '<div class="w">' + [...'YOUR TURN'].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('') + '</div>';
+  document.body.appendChild(d);
+}
+</script></body></html>

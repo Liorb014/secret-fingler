@@ -76,7 +76,17 @@ function sounds(first) {
   const mine = me && g.actors.includes(me.id) && g.phase !== 'vote';
   const voteTurn = me && g.phase === 'vote' && g.actors.includes(me.id);
   if ((mine || voteTurn) && !lastActor && !first) Sound.play('turn');
+  if (mine && !lastActor && !first) yourTurnFx();
   lastActor = mine || voteTurn;
+}
+
+// Big 3D "YOUR TURN": letters drop in, shake, then slam away.
+function yourTurnFx() {
+  document.querySelector('.yt')?.remove();
+  const d = document.createElement('div'); d.className = 'yt s-combo';
+  d.innerHTML = '<div class="w">' + [...'YOUR TURN'].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('') + '</div>';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 1700);
 }
 
 function banner(text) {
