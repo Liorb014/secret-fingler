@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { Game, MIN_PLAYERS, MAX_PLAYERS } = require('./game');
+const { Game, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_SETTINGS, cleanSettings } = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const rooms = new Map(); // code -> {code, hostId, players:[{id,name,token}], game, sockets: Map(id->ws)}
@@ -31,10 +31,24 @@ function newCode() {
 
 function send(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
+// Restart the turn timer whenever the game moves on.
+function syncTimer(room) {
+  const g = room.game;
+  const key = g ? `${g.phase}:${g.event.seq}:${g.log.length}` : null;
+  if (key === room.timerKey) return;
+  room.timerKey = key;
+  clearTimeout(room.timer);
+  if (!g || g.phase === 'over' || !g.settings.turnTimer) { if (g) g.deadline = null; return; }
+  const secs = g.phase === 'vote' ? g.settings.turnTimer + 15 : g.settings.turnTimer;
+  g.deadline = Date.now() + secs * 1000;
+  room.timer = setTimeout(() => { room.timerKey = null; g.autoAct(); broadcast(room); }, secs * 1000);
+}
+
 function broadcast(room) {
+  syncTimer(room);
   for (const p of room.players) {
     send(room.sockets.get(p.id), {
-      type: 'state', code: room.code, you: p.id, host: room.hostId, maxPlayers: room.maxPlayers, limits: [MIN_PLAYERS, MAX_PLAYERS],
+      type: 'state', code: room.code, you: p.id, host: room.hostId, maxPlayers: room.maxPlayers, limits: [MIN_PLAYERS, MAX_PLAYERS], settings: room.settings,
       lobby: room.players.map(q => ({ id: q.id, name: q.name, online: room.sockets.has(q.id) })),
       game: room.game ? room.game.view(p.id) : null,
       voice: [...room.voice],
@@ -59,7 +73,7 @@ wss.on('connection', (ws) => {
 
     if (m.type === 'create' || m.type === 'join' || m.type === 'resume') {
       const code = m.type === 'create' ? newCode() : String(m.code || '').toUpperCase();
-      if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set(), maxPlayers: 12 });
+      if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set(), maxPlayers: 12, settings: { ...DEFAULT_SETTINGS } });
       const r = rooms.get(code);
       if (!r) return err('No room with that code.');
       let p = m.token && r.players.find(q => q.token === m.token);
@@ -86,7 +100,7 @@ wss.on('connection', (ws) => {
       if (me.id !== room.hostId) return err('Only the host can start.');
       if (room.game && room.game.phase !== 'over') return err('Game in progress.');
       if (room.players.length < MIN_PLAYERS) return err(`Need at least ${MIN_PLAYERS} players.`);
-      try { room.game = new Game(room.players); } catch (e) { return err(e.message); }
+      try { room.game = new Game(room.players, room.settings); } catch (e) { return err(e.message); }
       return broadcast(room);
     }
     if (m.type === 'setMax') {
@@ -94,6 +108,12 @@ wss.on('connection', (ws) => {
       const v = Math.round(Number(m.value));
       if (!(v >= Math.max(MIN_PLAYERS, room.players.length) && v <= MAX_PLAYERS)) return err(`Limit must be between ${Math.max(MIN_PLAYERS, room.players.length)} and ${MAX_PLAYERS}.`);
       room.maxPlayers = v;
+      return broadcast(room);
+    }
+    if (m.type === 'settings') {
+      if (me.id !== room.hostId) return err('Only the host can change settings.');
+      if (room.game && room.game.phase !== 'over') return err('Settings are locked during a game.');
+      room.settings = cleanSettings({ ...room.settings, ...m.settings });
       return broadcast(room);
     }
     if (m.type === 'leave') {

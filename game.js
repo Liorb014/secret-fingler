@@ -7,6 +7,24 @@ const MIN_PLAYERS = 5, MAX_PLAYERS = 20;
 // Everyone else is on the Fingler's side: the Fingler plus Pacifists (the Fingler's helpers).
 const loyalCount = (n) => Math.floor(n / 2) + 1;
 
+const DEFAULT_SETTINGS = {
+  chaosAfter: 3,          // failed votes in a row before the top decree is enacted (2-4)
+  veto: true,             // veto power unlocks after 5 Plot decrees
+  finglerKnows: 'auto',   // 'auto' (only in 5-6 player games), 'always', 'never'
+  revealOnElimination: false, // show an eliminated player's role to everyone
+  anonymousVotes: false,  // only show vote totals, not who voted what
+  anthem: true,           // anthem plays when a Loyalist is eliminated (this reveals they were a Loyalist)
+  turnTimer: 0,           // seconds per action, 0 = off
+};
+function cleanSettings(s = {}) {
+  const d = DEFAULT_SETTINGS, o = { ...d };
+  if ([2, 3, 4].includes(+s.chaosAfter)) o.chaosAfter = +s.chaosAfter;
+  for (const k of ['veto', 'revealOnElimination', 'anonymousVotes', 'anthem']) if (typeof s[k] === 'boolean') o[k] = s[k];
+  if (['auto', 'always', 'never'].includes(s.finglerKnows)) o.finglerKnows = s.finglerKnows;
+  if ([0, 30, 60, 90, 120].includes(+s.turnTimer)) o.turnTimer = +s.turnTimer;
+  return o;
+}
+
 // Powers unlocked when the Nth plot decree is enacted (index 0 = 1st decree).
 function powerTrack(n) {
   if (n <= 6) return [null, null, 'peek', 'execute', 'execute', null];
@@ -23,7 +41,9 @@ function shuffle(a) {
 }
 
 class Game {
-  constructor(players) { // players: [{id, name}]
+  constructor(players, settings) { // players: [{id, name}]
+    this.settings = cleanSettings(settings);
+    this.event = { seq: 0 };
     const n = players.length;
     if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`Need ${MIN_PLAYERS} to ${MAX_PLAYERS} players`);
     const roles = Array(loyalCount(n)).fill('loyal')
@@ -59,6 +79,7 @@ class Game {
   get deputy() { return this.deputyIdx == null ? null : this.players[this.deputyIdx]; }
   get alive() { return this.players.filter(p => p.alive); }
   idx(id) { return this.players.findIndex(p => p.id === id); }
+  emit(type, data = {}) { this.event = { seq: this.event.seq + 1, type, ...data }; }
   addLog(s) { this.log.push(s); if (this.log.length > 200) this.log.shift(); }
   team(p) { return p.role === 'loyal' ? 'loyal' : 'plot'; }
 
@@ -99,6 +120,7 @@ class Game {
       ? `Chaos! The top decree was enacted: ${card === 'L' ? 'Loyal' : 'Plot'}.`
       : `A ${card === 'L' ? 'Loyal' : 'Plot'} decree was enacted.`);
     this.tracker = 0;
+    this.emit('enact', { card, chaos: !!fromChaos });
     if (this.loyalDecrees >= 5) return this.end('loyal', 'Five Loyal decrees were enacted.');
     if (this.plotDecrees >= 6) return this.end('plot', 'Six Plot decrees were enacted.');
     if (fromChaos) { this.lastMayor = this.lastDeputy = null; this.ensureDeck(); return this.nextMayor(); }
@@ -106,6 +128,7 @@ class Game {
     const power = card === 'P' ? this.powers[this.plotDecrees - 1] : null;
     if (power) {
       this.phase = power;
+      this.emit('power', { card, power });
       if (power === 'peek') this.peeked = this.deck.slice(0, 3);
       this.addLog(`${this.mayor.name} gains a power: ${POWER_NAMES[power]}.`);
     } else this.nextMayor();
@@ -113,7 +136,7 @@ class Game {
 
   failElection() {
     this.tracker++;
-    if (this.tracker >= 3) {
+    if (this.tracker >= this.settings.chaosAfter) {
       this.ensureDeck();
       this.enact(this.deck.shift(), true);
     } else this.nextMayor();
@@ -121,6 +144,7 @@ class Game {
 
   end(team, reason) {
     this.winner = team; this.winReason = reason; this.phase = 'over';
+    this.emit('over', { winner: team });
     this.addLog(`Game over: ${team === 'loyal' ? 'Loyalists' : 'Pacifists'} win. ${reason}`);
   }
 
@@ -150,9 +174,12 @@ class Game {
         if (Object.keys(this.votes).length < this.alive.length) return null;
         const yes = Object.values(this.votes).filter(Boolean).length;
         const passed = yes > this.alive.length / 2;
-        const tally = this.alive.map(p => `${p.name}: ${this.votes[p.id] ? 'Aye' : 'Nay'}`).join(', ');
+        const tally = this.settings.anonymousVotes ? ''
+          : this.alive.map(p => `${p.name}: ${this.votes[p.id] ? 'Aye' : 'Nay'}`).join(', ');
         this.lastVotes = { ...this.votes };
-        this.addLog(`Vote ${passed ? 'passed' : 'failed'} (${yes}/${this.alive.length}). ${tally}`);
+        this.lastTally = { yes, no: this.alive.length - yes };
+        this.addLog(`Vote ${passed ? 'passed' : 'failed'} (${yes} Aye, ${this.alive.length - yes} Nay). ${tally}`);
+        this.emit('vote', { passed });
         if (!passed) return this.failElection(), null;
         this.lastMayor = this.mayor.id;
         this.lastDeputy = this.deputy.id;
@@ -176,7 +203,7 @@ class Game {
 
       case 'deputyEnact': {
         if (isDeputy && action === 'veto') {
-          if (this.plotDecrees < 5 || this.vetoAsked) return 'Veto not available';
+          if (!this.settings.veto || this.plotDecrees < 5 || this.vetoAsked) return 'Veto not available';
           this.vetoAsked = true;
           this.phase = 'vetoReply';
           this.addLog(`${me.name} asks to veto this agenda.`);
@@ -240,11 +267,40 @@ class Game {
         if (!tp || !tp.alive || target === pi) return 'Pick someone else';
         tp.alive = false;
         this.addLog(`${me.name} eliminated ${tp.name}.`);
+        const showLoyal = this.settings.anthem || this.settings.revealOnElimination;
+        this.emit('execute', { target: tp.id, loyal: showLoyal && tp.role !== 'fingler' ? tp.role === 'loyal' : null });
+        if (this.settings.revealOnElimination && tp.role !== 'fingler') this.addLog(`${tp.name} was a ${tp.role === 'loyal' ? 'Loyalist' : 'Pacifist'}.`);
         if (tp.role === 'fingler') return this.end('loyal', 'The Fingler was eliminated.'), null;
         this.nextMayor();
         return null;
     }
     return 'Game is over';
+  }
+
+  // Ids of players who must act right now.
+  actors() {
+    if (this.phase === 'over') return [];
+    if (this.phase === 'vote') return this.alive.filter(p => !(p.id in this.votes)).map(p => p.id);
+    if (this.phase === 'deputyEnact') return [this.deputy.id];
+    return [this.mayor.id];
+  }
+
+  // Turn timer ran out: make a random legal move for whoever is stalling.
+  autoAct() {
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const others = this.alive.filter(p => p.id !== this.mayor.id);
+    const m = this.mayor.id;
+    this.addLog('⏰ Time ran out, so a move was made automatically.');
+    switch (this.phase) {
+      case 'nominate': return this.act(m, 'nominate', pick(this.eligibleDeputies()));
+      case 'vote': for (const id of this.actors()) this.act(id, 'vote', false); return null;
+      case 'mayorDiscard': return this.act(m, 'discard', Math.floor(Math.random() * 3));
+      case 'deputyEnact': return this.act(this.deputy.id, 'enact', Math.floor(Math.random() * 2));
+      case 'vetoReply': return this.act(m, 'vetoReply', false);
+      case 'peek': case 'investigateResult': return this.act(m, 'done');
+      case 'investigate': return this.act(m, 'investigate', pick(others.filter(p => !p.investigated)).id);
+      case 'special': case 'execute': return this.act(m, this.phase, pick(others).id);
+    }
   }
 
   // What a specific player is allowed to see.
@@ -255,7 +311,9 @@ class Game {
     const seeRole = (p) => {
       if (over || !me || p.id === me.id) return p.role;
       if (me.role === 'pacifist') return p.role === 'loyal' ? null : p.role;
-      if (me.role === 'fingler' && n <= 6) return p.role === 'loyal' ? null : p.role;
+      if (this.settings.revealOnElimination && !p.alive) return p.role;
+      const fk = this.settings.finglerKnows;
+      if (me.role === 'fingler' && (fk === 'always' || (fk === 'auto' && n <= 6))) return p.role === 'loyal' ? null : p.role;
       return null;
     };
     const v = {
@@ -268,12 +326,15 @@ class Game {
       })),
       loyalDecrees: this.loyalDecrees, plotDecrees: this.plotDecrees, tracker: this.tracker,
       powers: this.powers, deckCount: this.deck.length, discardCount: this.discard.length,
-      lastVotes: this.lastVotes || null,
+      lastVotes: this.settings.anonymousVotes ? null : (this.lastVotes || null),
+      lastTally: this.lastTally || null,
+      settings: this.settings, event: this.event, actors: this.actors(),
+      deadline: this.deadline || null,
       eligible: this.phase === 'nominate' ? this.eligibleDeputies() : [],
       log: this.log.slice(-40),
       winner: this.winner, winReason: this.winReason,
       myVote: me && this.phase === 'vote' ? this.votes[me.id] : undefined,
-      vetoAvailable: this.plotDecrees >= 5 && !this.vetoAsked,
+      vetoAvailable: this.settings.veto && this.plotDecrees >= 5 && !this.vetoAsked,
     };
     if (me) {
       const isMayor = me.id === this.mayor.id;
@@ -292,4 +353,4 @@ const POWER_NAMES = {
   special: 'Call a special election', execute: 'Eliminate a player',
 };
 
-module.exports = { Game, POWER_NAMES, MIN_PLAYERS, MAX_PLAYERS, loyalCount };
+module.exports = { Game, POWER_NAMES, MIN_PLAYERS, MAX_PLAYERS, loyalCount, DEFAULT_SETTINGS, cleanSettings };

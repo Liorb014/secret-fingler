@@ -1,11 +1,12 @@
 // Secret Fingler browser client.
 const app = document.getElementById('app');
 const roomInfo = document.getElementById('roomInfo');
-var state = null; let ws, roleShown = false;
+var state = null; let ws, roleShown = false, lastSeq = -1, lastActor = false, prevVoted = null;
 const saved = () => JSON.parse(localStorage.getItem('fingler') || 'null');
 
 const ROLE = { loyal: 'Loyalist', pacifist: 'Pacifist', fingler: 'The Fingler' };
 const POWER = { peek: 'Peek', investigate: 'Investigate', special: 'Special election', execute: 'Eliminate' };
+const POWER_ICON = { peek: '👁️', investigate: '🔍', special: '🗳️', execute: '💀' };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function toast(msg) {
@@ -28,11 +29,11 @@ function connect() {
       localStorage.setItem('fingler', JSON.stringify({ code: m.code, token: m.token }));
       history.replaceState(null, '', '?room=' + m.code);
       Voice.onReconnect();
-    } else if (m.type === 'state') { state = m; render(); Voice.ui(); }
+    } else if (m.type === 'state') { const first = !state; state = m; sounds(first); render(); Voice.ui(); }
     else if (['voicePeers', 'signal', 'voiceLeft'].includes(m.type)) Voice.onMessage(m).catch(console.error);
     else if (m.type === 'error') toast(m.message);
     else if (m.type === 'resumeFailed' || m.type === 'left') {
-      Voice.reset(); localStorage.removeItem('fingler'); state = null; Voice.ui(); history.replaceState(null, '', '/'); render();
+      Voice.reset(); localStorage.removeItem('fingler'); state = null; history.replaceState(null, '', '/'); render(); Voice.ui();
     }
   };
   ws.onclose = () => { toast('Connection lost, reconnecting…'); setTimeout(connect, 1500); };
@@ -40,7 +41,38 @@ function connect() {
 var send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
 const act = (action, arg) => send({ type: 'act', action, arg });
 
+// Play sounds for whatever just happened.
+function sounds(first) {
+  const g = state.game;
+  if (!g) { lastSeq = -1; return; }
+  const ev = g.event, me = g.players.find(p => p.id === state.you);
+  if (!first && ev.seq > lastSeq && lastSeq >= 0) {
+    if (ev.type === 'vote') Sound.play(ev.passed ? 'passed' : 'failed');
+    if (ev.type === 'enact' || ev.type === 'power') Sound.play(ev.card === 'L' ? 'loyal' : 'plot');
+    if (ev.type === 'power') setTimeout(() => Sound.play('power'), 700);
+    if (ev.type === 'execute') {
+      Sound.play('execute');
+      if (ev.loyal && g.settings.anthem) setTimeout(() => { Sound.anthem(); banner('☭ A Loyalist has fallen!'); }, 900);
+    }
+    if (ev.type === 'over') {
+      const myTeam = me && (me.role === 'loyal' ? 'loyal' : 'plot');
+      Sound.play(myTeam === g.winner ? 'win' : 'lose');
+    }
+  }
+  lastSeq = ev.seq;
+  const mine = me && g.actors.includes(me.id) && g.phase !== 'vote';
+  const voteTurn = me && g.phase === 'vote' && g.actors.includes(me.id);
+  if ((mine || voteTurn) && !lastActor && !first) Sound.play('turn');
+  lastActor = mine || voteTurn;
+}
+
+function banner(text) {
+  const b = document.createElement('div'); b.className = 'flash'; b.textContent = text;
+  document.body.appendChild(b); setTimeout(() => b.remove(), 5000);
+}
+
 function render() {
+  clearInterval(render.timer);
   if (!state) return renderHome();
   roomInfo.innerHTML = `Room <b>${esc(state.code)}</b>`;
   if (!state.game) return renderLobby();
@@ -63,57 +95,98 @@ function renderHome() {
   document.getElementById('create').onclick = () => send({ type: 'create', name: name() });
 }
 
+const SETTINGS_UI = [
+  ['turnTimer', 'Turn timer', [[0, 'Off'], [30, '30s'], [60, '60s'], [90, '90s'], [120, '2 min']], 'Random move if someone takes too long.'],
+  ['chaosAfter', 'Chaos after failed votes', [[2, '2'], [3, '3'], [4, '4']], 'Top decree is enacted automatically.'],
+  ['veto', 'Veto power', [[true, 'On'], [false, 'Off']], 'Unlocks after 5 Plot decrees.'],
+  ['finglerKnows', 'Fingler knows the Pacifists', [['auto', 'Small games'], ['always', 'Always'], ['never', 'Never']], 'Small games = 5 or 6 players.'],
+  ['anonymousVotes', 'Votes', [[false, 'Show names'], [true, 'Anonymous']], ''],
+  ['revealOnElimination', 'Reveal role when eliminated', [[false, 'No'], [true, 'Yes']], ''],
+  ['anthem', 'Anthem when a Loyalist is eliminated', [[true, 'On'], [false, 'Off']], 'Playing it tells everyone the player was a Loyalist.'],
+];
+
+function settingsHtml(editable) {
+  const s = state.settings;
+  return SETTINGS_UI.map(([k, label, opts, hint]) => `<div class="setting"><div><b>${label}</b>${hint ? `<div class="muted small">${hint}</div>` : ''}</div>
+    <div class="seg">${opts.map(([v, t]) => `<button class="${s[k] === v ? 'on' : ''}" ${editable ? `data-set="${k}" data-val='${JSON.stringify(v)}'` : 'disabled'}>${t}</button>`).join('')}</div></div>`).join('');
+}
+
 function renderLobby() {
   const isHost = state.you === state.host;
   const link = location.origin + '/?room=' + state.code;
-  app.innerHTML = `
-    <div class="panel" style="max-width:520px;margin:12px auto">
-      <h2>Lobby (${state.lobby.length}/${state.maxPlayers})</h2>
+  const n = state.lobby.length, loyal = Math.floor(n / 2) + 1;
+  app.innerHTML = `<div class="lobby">
+    <div class="panel">
+      <h2>Lobby (${n}/${state.maxPlayers})</h2>
       ${isHost ? `<div class="row" style="align-items:center;margin-bottom:8px"><span class="muted" style="flex:2">Max players</span>
         <button class="secondary" data-max="-1">−</button><b style="text-align:center">${state.maxPlayers}</b><button class="secondary" data-max="1">+</button></div>` : ''}
-      ${state.lobby.length >= 5 ? `<p class="muted">${state.lobby.length} players: ${Math.floor(state.lobby.length / 2) + 1} Loyalists, ${state.lobby.length - Math.floor(state.lobby.length / 2) - 2} Pacifist(s) and the Fingler.</p>` : ''}
+      ${n >= 5 ? `<p class="muted">${n} players: ${loyal} Loyalists, ${n - loyal - 1} Pacifist(s) and the Fingler.</p>` : ''}
       <p class="muted">Share this link: <br><b style="word-break:break-all">${esc(link)}</b></p>
       <button class="secondary" id="copy">Copy link</button>
       <div class="players" style="margin:12px 0">${state.lobby.map(p => `
         <div class="player ${p.id === state.you ? 'me' : ''}"><div class="name">${esc(p.name)}</div>
         <div class="badges">${p.id === state.host ? '<span class="badge mayor">Host</span>' : ''}${state.voice.includes(p.id) ? '<span class="badge">🎙️</span>' : ''}${p.online ? '' : '<span class="badge">offline</span>'}</div></div>`).join('')}
       </div>
-      ${isHost ? `<button id="start" ${state.lobby.length < 5 ? 'disabled' : ''}>Start game</button>
-        ${state.lobby.length < 5 ? `<p class="muted">Need ${5 - state.lobby.length} more player(s).</p>` : ''}`
+      ${isHost ? `<button id="start" ${n < 5 ? 'disabled' : ''}>Start game</button>
+        ${n < 5 ? `<p class="muted">Need ${5 - n} more player(s).</p>` : ''}`
       : '<p class="muted">Waiting for the host to start…</p>'}
       <button class="secondary" id="leave" style="margin-top:8px">Leave room</button>
-    </div>`;
+    </div>
+    <div class="panel"><h2>Game settings</h2>${isHost ? '' : '<p class="muted small">Only the host can change these.</p>'}${settingsHtml(isHost)}</div>
+  </div>`;
   document.getElementById('copy').onclick = () => navigator.clipboard?.writeText(link).then(() => toast('Link copied'));
   document.getElementById('leave').onclick = () => send({ type: 'leave' });
   if (isHost) document.getElementById('start').onclick = () => send({ type: 'start' });
   document.querySelectorAll('[data-max]').forEach(b => b.onclick = () => send({ type: 'setMax', value: state.maxPlayers + Number(b.dataset.max) }));
+  document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => send({ type: 'settings', settings: { [b.dataset.set]: JSON.parse(b.dataset.val) } }));
 }
 
-function boards(g) {
+function boardHtml(g) {
   const loyal = Array.from({ length: 5 }, (_, i) =>
-    `<div class="slot ${i < g.loyalDecrees ? 'filled' : ''}">${i < g.loyalDecrees ? '🕊️' : i === 4 ? 'Loyalists win' : ''}</div>`).join('');
+    `<div class="slot ${i < g.loyalDecrees ? 'filled' : ''}">${i < g.loyalDecrees ? '🕊️' : i === 4 ? '🏆' : ''}</div>`).join('');
   const plot = Array.from({ length: 6 }, (_, i) =>
-    `<div class="slot ${i < g.plotDecrees ? 'filled' : ''}">${i < g.plotDecrees ? '🗡️' : i === 5 ? 'Pacifists win' : (POWER[g.powers[i]] || '')}</div>`).join('');
-  return `<div class="panel">
+    `<div class="slot ${i < g.plotDecrees ? 'filled' : ''}" title="${POWER[g.powers[i]] || ''}">${i < g.plotDecrees ? '🗡️' : i === 5 ? '🏆' : (POWER_ICON[g.powers[i]] || '')}</div>`).join('');
+  const chaos = g.settings.chaosAfter;
+  return `<div class="board">
     <div class="label loyal">Loyal decrees</div><div class="track loyal">${loyal}</div>
     <div class="label plot">Plot decrees</div><div class="track plot">${plot}</div>
-    <div class="tracker">Failed votes: ${[0, 1, 2].map(i => `<span class="dot ${i < g.tracker ? 'on' : ''}"></span>`).join('')}
-      <span style="margin-left:auto">Pile ${g.deckCount} · Discard ${g.discardCount}</span></div>
-    ${g.plotDecrees >= 3 && g.phase !== 'over' ? '<p class="muted" style="margin:6px 0 0">⚠️ Electing the Fingler as Deputy now wins it for the Pacifists.</p>' : ''}
+    <div class="tracker">Failed votes ${Array.from({ length: chaos }, (_, i) => `<span class="dot ${i < g.tracker ? 'on' : ''}"></span>`).join('')}
+      <span class="piles">🂠 ${g.deckCount} · 🗑️ ${g.discardCount}</span></div>
   </div>`;
 }
 
 function roleCard(me, g) {
-  const allies = g.players.filter(p => p.id !== me.id && p.role && p.role !== 'loyal');
-  const allyText = me.role === 'loyal' ? 'Find and stop the Fingler.'
-    : allies.length ? 'Your allies: ' + allies.map(p => `${esc(p.name)} (${ROLE[p.role]})`).join(', ')
-    : 'You don\'t know who your allies are.';
+  const allies = g.players.filter(p => p.id !== me.id && p.role && p.role !== 'loyal' && p.alive !== undefined && (me.role !== 'loyal'));
+  const allyText = me.role === 'loyal' ? 'Pass Loyal decrees and stop the Fingler.'
+    : allies.length ? 'Your side: ' + allies.map(p => `${esc(p.name)} (${ROLE[p.role]})`).join(', ')
+    : 'You don\'t know who the Pacifists are.';
   return `<div class="panel role ${roleShown ? me.role : 'hidden'}" id="role">
     ${roleShown ? `<div class="big">${ROLE[me.role]}</div>
-      <div>${me.role === 'loyal' ? 'Team Loyalists' : 'Team Pacifists (the Fingler\'s side)'}</div><div class="muted" style="color:#fff">${allyText}</div>
-      <div class="muted" style="color:#fff">Tap to hide</div>`
-    : '<div class="big">Your secret role</div><div class="muted">Tap to reveal (keep your screen private)</div>'}
+      <div>${me.role === 'loyal' ? 'Team Loyalists' : 'Team Pacifists (the Fingler\'s side)'}</div><div class="small">${allyText}</div>
+      <div class="small">Tap to hide</div>`
+    : '<div class="big">🂠 Your secret role</div><div class="small">Tap to reveal your role and your allies (keep your screen private)</div>'}
   </div>`;
+}
+
+// What is happening right now, in one line, plus whether it's my move.
+function turnInfo(g, me) {
+  const mayor = g.players.find(p => p.mayor), deputy = g.players.find(p => p.deputy);
+  const M = `<b>${esc(mayor.name)}</b> (Mayor)`, D = deputy ? `<b>${esc(deputy.name)}</b> (Deputy)` : '';
+  const T = {
+    nominate: ['Nominate a Deputy: tap a glowing seat', `${M} is nominating a Deputy`],
+    vote: ['Vote on the new government', `Everyone is voting on ${M} and ${D}`],
+    mayorDiscard: ['Discard one of 3 decrees', `${M} is choosing decrees`],
+    deputyEnact: ['Enact one of 2 decrees', `${D} is enacting a decree`],
+    vetoReply: ['The Deputy asks for a veto', `${M} is deciding on a veto`],
+    peek: ['Peek at the next 3 decrees', `${M} is peeking at the next decrees`],
+    investigate: ['Investigate a player: tap a glowing seat', `${M} is choosing who to investigate`],
+    investigateResult: ['Read your investigation', `${M} is reading an investigation`],
+    special: ['Pick the next Mayor: tap a glowing seat', `${M} is calling a special election`],
+    execute: ['Eliminate a player: tap a glowing seat', `${M} is choosing who to eliminate`],
+  }[g.phase];
+  if (!T) return { mine: false, html: '' };
+  const mine = me.alive && g.actors.includes(me.id);
+  return { mine, html: mine ? `🎯 Your turn: ${T[0]}` : `⏳ ${T[1]}` };
 }
 
 let pick = null; // {action, ids} when the current player must choose a player
@@ -124,49 +197,49 @@ function actionPanel(g, me) {
   const cards = (hand, action) => `<div class="hand">${hand.map((c, i) =>
     `<div class="card ${c}" data-card="${i}" data-action="${action}"><span class="sym">${c === 'L' ? '🕊️' : '🗡️'}</span>${c === 'L' ? 'LOYAL' : 'PLOT'}</div>`).join('')}</div>`;
   const others = (filter) => g.players.filter(p => p.alive && p.id !== me.id && (!filter || filter(p))).map(p => p.id);
-  if (!me.alive && g.phase !== 'over') return `<div class="panel"><h2>You were eliminated</h2><p class="muted">You can watch, but don't reveal anything!</p></div>`;
+  if (!me.alive && g.phase !== 'over') return `<div class="panel"><h2>💀 You were eliminated</h2><p class="muted">You can watch and listen, but don't reveal anything!</p></div>`;
 
   switch (g.phase) {
     case 'nominate':
-      if (isMayor) { pick = { action: 'nominate', ids: g.eligible }; return panel('You are Mayor', 'Tap a highlighted player to nominate them as Deputy.'); }
-      return panel('Nomination', `${esc(mayor.name)} is choosing a Deputy.`);
+      if (isMayor) pick = { action: 'nominate', ids: g.eligible };
+      return '';
     case 'vote':
       return `<div class="panel action"><h2>Vote: ${esc(mayor.name)} as Mayor, ${esc(deputy.name)} as Deputy</h2>
         ${g.myVote !== undefined ? `<p>You voted <b>${g.myVote ? 'Aye' : 'Nay'}</b>. You can change it until everyone votes.</p>` : ''}
-        <div class="row"><button data-vote="1">👍 Aye</button><button data-vote="0" class="secondary">👎 Nay</button></div>
+        <div class="row"><button data-vote="1" class="${g.myVote === true ? 'chosen' : ''}">👍 Aye</button><button data-vote="0" class="secondary ${g.myVote === false ? 'chosen' : ''}">👎 Nay</button></div>
         <p class="muted">${g.players.filter(p => p.voted).length}/${g.players.filter(p => p.alive).length} voted</p></div>`;
     case 'mayorDiscard':
-      if (isMayor) return `<div class="panel action"><h2>Discard one decree</h2>${cards(g.hand, 'discard')}<p class="muted">The other two go to ${esc(deputy.name)}.</p></div>`;
-      return panel('Legislating', `${esc(mayor.name)} is looking at 3 decrees.`);
+      if (isMayor) return `<div class="panel action"><h2>Tap a decree to discard it</h2>${cards(g.hand, 'discard')}<p class="muted">The other two go to ${esc(deputy.name)}.</p></div>`;
+      return '';
     case 'deputyEnact':
-      if (isDeputy) return `<div class="panel action"><h2>Enact one decree</h2>${cards(g.hand, 'enact')}
+      if (isDeputy) return `<div class="panel action"><h2>Tap a decree to enact it</h2>${cards(g.hand, 'enact')}
         ${g.vetoAvailable ? '<button class="secondary" data-veto>Ask to veto both</button>' : ''}</div>`;
-      return panel('Legislating', `${esc(deputy.name)} is choosing a decree to enact.`);
+      return '';
     case 'vetoReply':
       if (isMayor) return `<div class="panel action"><h2>${esc(deputy.name)} wants to veto</h2>
         <div class="row"><button data-vetoreply="1">Agree (discard both)</button><button class="secondary" data-vetoreply="0">Refuse</button></div></div>`;
-      return panel('Veto requested', `${esc(mayor.name)} is deciding on the veto.`);
+      return '';
     case 'peek':
       if (isMayor) return `<div class="panel action"><h2>Next 3 decrees (top first)</h2>
         <div class="hand">${g.peeked.map(c => `<div class="card static ${c}"><span class="sym">${c === 'L' ? '🕊️' : '🗡️'}</span></div>`).join('')}</div>
         <button data-done>Done</button></div>`;
-      return panel('Peek', `${esc(mayor.name)} is peeking at the next 3 decrees.`);
+      return '';
     case 'investigate':
-      if (isMayor) { pick = { action: 'investigate', ids: others(p => !p.investigated) }; return panel('Investigate', 'Tap a player to see their team.'); }
-      return panel('Investigation', `${esc(mayor.name)} is choosing who to investigate.`);
+      if (isMayor) pick = { action: 'investigate', ids: others(p => !p.investigated) };
+      return '';
     case 'investigateResult':
       if (g.investigation) {
         const t = g.players.find(p => p.id === g.investigation.target);
         return `<div class="panel action"><h2>${esc(t.name)} is on team ${g.investigation.team === 'loyal' ? '🕊️ Loyalists' : '🗡️ Pacifists (Fingler\'s side)'}</h2>
           <p class="muted">Only you see this. Share it (or lie) as you like.</p><button data-done>Done</button></div>`;
       }
-      return panel('Investigation', `${esc(mayor.name)} is reading the result.`);
+      return '';
     case 'special':
-      if (isMayor) { pick = { action: 'special', ids: others() }; return panel('Special election', 'Tap a player to make them the next Mayor.'); }
-      return panel('Special election', `${esc(mayor.name)} is picking the next Mayor.`);
+      if (isMayor) pick = { action: 'special', ids: others() };
+      return '';
     case 'execute':
-      if (isMayor) { pick = { action: 'execute', ids: others() }; return panel('Eliminate', 'Tap a player to eliminate them.'); }
-      return panel('Elimination', `${esc(mayor.name)} is choosing who to eliminate.`);
+      if (isMayor) pick = { action: 'execute', ids: others() };
+      return '';
     case 'over':
       return `<div class="panel"><div class="winner ${g.winner}">${g.winner === 'loyal' ? '🕊️ Loyalists win!' : '🗡️ Pacifists win!'}</div>
         <p style="text-align:center">${esc(g.winReason)}</p>
@@ -174,37 +247,60 @@ function actionPanel(g, me) {
   }
   return '';
 }
-const panel = (t, s) => `<div class="panel action"><h2>${t}</h2><p class="muted">${s}</p></div>`;
+
+function seatHtml(p, g, me, angle) {
+  const pickable = pick && pick.ids.includes(p.id);
+  const acting = g.actors.includes(p.id) && g.phase !== 'vote';
+  const x = 50 + 45 * Math.cos(angle), y = 50 + 44 * Math.sin(angle);
+  const lv = g.lastVotes && p.id in g.lastVotes && g.phase !== 'vote' ? (g.lastVotes[p.id] ? 'aye' : 'nay') : '';
+  const online = state.lobby.find(l => l.id === p.id)?.online;
+  const showRole = p.role && (g.phase === 'over' || (roleShown && p.id !== me.id) || (!p.alive && g.settings.revealOnElimination));
+  const job = p.mayor ? '<div class="job mayor">🎩 Mayor</div>' : p.deputy ? '<div class="job deputy">📜 Deputy</div>'
+    : p.termLimited && g.phase === 'nominate' ? '<div class="job limited">Term-limited</div>' : '';
+  return `<div class="seat ${p.id === me.id ? 'me' : ''} ${p.alive ? '' : 'dead'} ${pickable ? 'pickable' : ''} ${acting ? 'acting' : ''}"
+      style="left:${x}%;top:${y}%" ${pickable ? `data-pick="${p.id}"` : ''}>
+    <div class="avatar ${showRole ? 'r-' + p.role : ''}">${p.alive ? esc(p.name[0].toUpperCase()) : '💀'}
+      ${g.phase === 'vote' && p.alive ? `<span class="vbubble ${p.voted ? 'done' : ''}">${p.voted ? '✔' : '…'}</span>` : ''}
+      ${lv ? `<span class="vbubble ${lv}">${lv === 'aye' ? '👍' : '👎'}</span>` : ''}
+      ${state.voice.includes(p.id) ? '<span class="mic">🎙️</span>' : ''}
+    </div>
+    <div class="sname">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}${online ? '' : ' ⚠️'}</div>
+    ${job}${showRole ? `<div class="job r-${p.role}">${ROLE[p.role]}</div>` : ''}
+  </div>`;
+}
 
 function renderGame() {
   const g = state.game;
   const me = g.players.find(p => p.id === state.you);
   if (!me) { app.innerHTML = '<div class="panel">A game is in progress in this room.</div>'; return; }
   const actionHtml = actionPanel(g, me);
-  const players = g.players.map(p => {
-    const lastVote = g.lastVotes && p.id in g.lastVotes && g.phase !== 'vote'
-      ? `<span class="badge ${g.lastVotes[p.id] ? 'aye' : 'nay'}">${g.lastVotes[p.id] ? 'Aye' : 'Nay'}</span>` : '';
-    const pickable = pick && pick.ids.includes(p.id);
-    return `<div class="player ${p.id === me.id ? 'me' : ''} ${p.alive ? '' : 'dead'} ${pickable ? 'pickable' : ''}" ${pickable ? `data-pick="${p.id}"` : ''}>
-      <div class="name">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</div>
-      <div class="badges">
-        ${p.mayor ? '<span class="badge mayor">Mayor</span>' : ''}${p.deputy ? '<span class="badge deputy">Deputy</span>' : ''}
-        ${p.termLimited && g.phase === 'nominate' ? '<span class="badge">Term-limited</span>' : ''}
-        ${p.role && (p.id !== me.id || g.phase === 'over') ? `<span class="badge ${p.role}">${ROLE[p.role]}</span>` : ''}
-        ${p.voted ? '<span class="badge">voted</span>' : ''}${lastVote}${state.voice.includes(p.id) ? '<span class="badge">🎙️</span>' : ''}
-        ${state.lobby.find(l => l.id === p.id)?.online ? '' : '<span class="badge">offline</span>'}
-      </div></div>`;
-  }).join('');
-  app.innerHTML = `<div class="layout">
-    <div>${actionHtml}${boards(g)}<div class="panel"><h2>Players</h2><div class="players">${players}</div></div></div>
-    <div>${roleCard(me, g)}<div class="panel"><h2>History</h2><div class="log" id="log">${g.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></div></div>
-  </div>`;
+  const turn = turnInfo(g, me);
+  // Seat everyone around the table with me at the bottom.
+  const n = g.players.length, myIdx = g.players.indexOf(me);
+  const seats = g.players.map((p, i) => seatHtml(p, g, me, Math.PI / 2 + 2 * Math.PI * ((i - myIdx + n) % n) / n)).join('');
+  app.innerHTML = `
+    ${turn.html ? `<div class="turn ${turn.mine ? 'mine' : ''}">${turn.html}<span id="clock"></span></div>` : ''}
+    <div class="layout">
+      <div>
+        ${actionHtml}
+        <div class="table-wrap n${Math.min(n, 20)}"><div class="table">${boardHtml(g)}</div>${seats}</div>
+      </div>
+      <div>${roleCard(me, g)}<div class="panel"><h2>History</h2><div class="log" id="log">${g.log.map(l => `<div>${esc(l)}</div>`).join('')}</div></div></div>
+    </div>`;
   const log = document.getElementById('log'); log.scrollTop = log.scrollHeight;
+  if (g.deadline) {
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((g.deadline - Date.now()) / 1000));
+      const c = document.getElementById('clock'); if (c) { c.textContent = ` ⏱ ${s}s`; c.className = s <= 10 ? 'low' : ''; }
+    };
+    tick(); render.timer = setInterval(tick, 500);
+  }
 }
 
 app.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-pick],[data-card],[data-vote],[data-veto],[data-vetoreply],[data-done],[data-again],#role');
+  const el = e.target.closest('button,[data-pick],[data-card],#role');
   if (!el) return;
+  Sound.play('click');
   const d = el.dataset;
   if (el.id === 'role') { roleShown = !roleShown; return render(); }
   if (d.pick && pick) {
@@ -213,11 +309,22 @@ app.addEventListener('click', (e) => {
     return act(pick.action, d.pick);
   }
   if (d.card !== undefined) return act(d.action, Number(d.card));
-  if (d.vote !== undefined) return act('vote', d.vote === '1');
+  if (d.vote !== undefined) { Sound.play(d.vote === '1' ? 'voteYes' : 'voteNo'); return act('vote', d.vote === '1'); }
   if (d.veto !== undefined) return act('veto');
   if (d.vetoreply !== undefined) return act('vetoReply', d.vetoreply === '1');
   if (d.done !== undefined) return act('done');
   if (d.again !== undefined) return send({ type: 'start' });
 });
 
+// Personal sound controls in the header.
+function soundUi() {
+  const el = document.getElementById('soundCtl');
+  el.innerHTML = `<button class="icon ${Sound.prefs.music ? '' : 'off'}" id="sMusic" title="Music">🎵</button>
+    <button class="icon ${Sound.prefs.sfx ? '' : 'off'}" id="sSfx" title="Sound effects">🔊</button>
+    <input type="range" id="sVol" min="0" max="1" step="0.05" value="${Sound.prefs.volume}" title="Volume">`;
+  document.getElementById('sMusic').onclick = () => { Sound.set('music', !Sound.prefs.music); soundUi(); };
+  document.getElementById('sSfx').onclick = () => { Sound.set('sfx', !Sound.prefs.sfx); soundUi(); };
+  document.getElementById('sVol').oninput = (e) => Sound.set('volume', Number(e.target.value));
+}
+soundUi();
 connect();
