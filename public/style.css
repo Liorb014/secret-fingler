@@ -227,8 +227,8 @@ h1 { white-space: nowrap; }
 .table-wrap { margin-bottom: 70px; }
 
 /* Mayor / Deputy labels: big */
-.seat.office .job.mayor, .seat.office .job.deputy { font-size: 1.7rem; font-weight: 900; padding: 6px 20px; border-radius: 18px;
+.seat.office .job.mayor, .seat.office .job.deputy { font-size: 1.35rem; font-weight: 900; padding: 5px 16px; border-radius: 18px;
   border: 3px solid #fff; white-space: nowrap; margin-top: 4px; letter-spacing: .5px; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
 @media (max-width: 600px) {
-  .seat.office .job.mayor, .seat.office .job.deputy { font-size: 1.2rem; padding: 4px 12px; border-width: 2px; }
+  .seat.office .job.mayor, .seat.office .job.deputy { font-size: 1rem; padding: 3px 10px; border-width: 2px; }
 }
