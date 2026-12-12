@@ -112,7 +112,7 @@ const Voice = (() => {
         <span class="cav pfp" ${avatarStyle(id)}>${avatars[id] ? '' : esc(nameOf(id)[0].toUpperCase())}</span>
         <b class="mixname">${esc(nameOf(id))}</b>
         <button class="icon ${v === 0 ? 'off' : ''}" data-mute="${id}" title="Mute">${v === 0 ? '🔇' : '🔊'}</button>
-        <input type="range" min="0" max="3" step="0.05" value="${v}" data-vol="${id}">
+        <input type="range" min="0" max="3" step="0.01" value="${v}" data-vol="${id}">
         <span class="mixpct" id="pct-${id}">${Math.round(v * 100)}%</span></div>`; }).join('')
       : '<p class="muted">Nobody else is in voice yet.</p>'}
     </div>`;
@@ -141,10 +141,9 @@ const Voice = (() => {
     const pop = document.createElement('div'); pop.id = 'volPop'; pop.className = 'volpop';
     pop.innerHTML = `<div class="chathead"><b>🔊 ${esc(name)}</b><button class="icon" data-close>✕</button></div>
       <div class="mixrow" style="border:0">
-        <button class="icon ${v === 0 ? 'off' : ''}" data-mute title="Mute">${v === 0 ? '🔇' : '🔊'}</button>
-        <input type="range" min="0" max="3" step="0.05" value="${v}">
+        <span data-mute>${v === 0 ? '🔇' : '🔊'}</span>
+        <input type="range" min="0" max="3" step="0.01" value="${v}">
         <span class="mixpct">${Math.round(v * 100)}%</span></div>
-      <div class="row volpresets"><button class="secondary" data-v="0">Mute</button><button class="secondary" data-v="1">100%</button><button class="secondary" data-v="2">200%</button><button class="secondary" data-v="3">300%</button></div>
       ${stream ? '' : '<p class="muted small">Join voice to hear players.</p>'}`;
     const r = anchor.getBoundingClientRect();
     pop.style.left = Math.min(innerWidth - 250, Math.max(10, r.left + r.width / 2 - 120)) + 'px';
@@ -160,8 +159,6 @@ const Voice = (() => {
     pop.onclick = (e) => {
       e.stopPropagation();
       if (e.target.closest('[data-close]')) return closePop();
-      if (e.target.closest('[data-mute]')) { const cur = volOf(id); if (cur) vols['_prev_' + id] = cur; return sync(cur ? 0 : (vols['_prev_' + id] || 1)); }
-      const pre = e.target.closest('[data-v]'); if (pre) sync(Number(pre.dataset.v));
     };
     document.body.appendChild(pop);
   }
