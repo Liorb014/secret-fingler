@@ -257,8 +257,9 @@ function actionPanel(g, me) {
 function seatHtml(p, g, me, angle) {
   const pickable = pick && pick.ids.includes(p.id);
   const acting = g.actors.includes(p.id) && g.phase !== 'vote';
-  const narrow = innerWidth < 600;
-  const x = 50 + (narrow ? 38 : 45) * Math.cos(angle), y = 50 + 44 * Math.sin(angle);
+  const narrow = innerWidth < 600, big = p.mayor || p.deputy;
+  // Mayor and Deputy sit a little further out so their big labels stay off the board.
+  const x = 50 + (narrow ? (big ? 40 : 38) : (big ? 48 : 45)) * Math.cos(angle), y = 50 + (big ? 47 : 44) * Math.sin(angle);
   const lv = g.lastVotes && p.id in g.lastVotes && g.phase !== 'vote' ? (g.lastVotes[p.id] ? 'aye' : 'nay') : '';
   const online = state.lobby.find(l => l.id === p.id)?.online;
   const showRole = p.role && (g.phase === 'over' || (roleShown && p.id !== me.id) || (!p.alive && g.settings.revealOnElimination));
@@ -273,8 +274,8 @@ function seatHtml(p, g, me, angle) {
       ${lv ? `<span class="vbubble ${lv}">${lv === 'aye' ? '👍' : '👎'}</span>` : ''}
       ${state.voice.includes(p.id) ? '<span class="mic">🎙️</span>' : ''}
     </div>
-    <div class="sname">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}${online ? '' : ' ⚠️'}</div>
-    ${job}${showRole ? `<div class="job r-${p.role}">${ROLE[p.role]}</div>` : ''}
+    ${office ? job : ''}<div class="sname">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}${online ? '' : ' ⚠️'}</div>
+    ${office ? '' : job}${showRole ? `<div class="job r-${p.role}">${ROLE[p.role]}</div>` : ''}
   </div>`;
 }
 

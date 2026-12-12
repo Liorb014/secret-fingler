@@ -232,3 +232,13 @@ h1 { white-space: nowrap; }
 @media (max-width: 600px) {
   .seat.office .job.mayor, .seat.office .job.deputy { font-size: 1rem; padding: 3px 10px; border-width: 2px; }
 }
+
+/* Office label sits on the bottom edge of the picture to keep the seat compact */
+.seat.office .avatar { width: 88px; height: 88px; }
+.seat.office .job.mayor, .seat.office .job.deputy { position: relative; margin-top: -18px; z-index: 2; font-size: 1.2rem; padding: 3px 14px; }
+.seat.office .sname { margin-top: 2px; font-size: 1.3rem; }
+@media (max-width: 600px) {
+  .seat.office .avatar { width: 64px; height: 64px; }
+  .seat.office .job.mayor, .seat.office .job.deputy { margin-top: -14px; font-size: .95rem; padding: 2px 9px; }
+  .seat.office .sname { font-size: 1rem; }
+}
