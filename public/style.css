@@ -209,3 +209,19 @@ main { padding-bottom: 130px; }
 
 h1 { white-space: nowrap; }
 @media (max-width: 420px) { .roomword { display: none; } header { padding: 8px 10px; } button.icon { padding: 4px 3px; } }
+
+/* Mayor and Deputy: much bigger */
+.seat.office { width: 150px; z-index: 3; }
+.seat.office .avatar { width: 100px; height: 100px; font-size: 2.4rem; border-width: 4px; }
+.seat.mayor-seat .avatar { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(232,182,76,.35), 0 0 24px rgba(232,182,76,.6); }
+.seat.deputy-seat .avatar { border-color: #b8a4e0; box-shadow: 0 0 0 4px rgba(184,164,224,.35), 0 0 24px rgba(184,164,224,.6); }
+.seat.office .sname { font-size: 1.5rem; font-weight: 800; }
+.seat.office .job { font-size: 1.15rem; padding: 4px 14px; border-radius: 14px; }
+@media (max-width: 600px) {
+  .seat.office { width: 112px; }
+  .seat.office .avatar { width: 72px; height: 72px; font-size: 1.7rem; }
+  .seat.office .sname { font-size: 1.1rem; }
+  .seat.office .job { font-size: .9rem; padding: 3px 10px; }
+}
+
+.table-wrap { margin-bottom: 70px; }

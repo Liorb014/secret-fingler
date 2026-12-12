@@ -257,13 +257,14 @@ function actionPanel(g, me) {
 function seatHtml(p, g, me, angle) {
   const pickable = pick && pick.ids.includes(p.id);
   const acting = g.actors.includes(p.id) && g.phase !== 'vote';
-  const x = 50 + 45 * Math.cos(angle), y = 50 + 44 * Math.sin(angle);
+  const narrow = innerWidth < 600;
+  const x = 50 + (narrow ? 38 : 45) * Math.cos(angle), y = 50 + 44 * Math.sin(angle);
   const lv = g.lastVotes && p.id in g.lastVotes && g.phase !== 'vote' ? (g.lastVotes[p.id] ? 'aye' : 'nay') : '';
   const online = state.lobby.find(l => l.id === p.id)?.online;
   const showRole = p.role && (g.phase === 'over' || (roleShown && p.id !== me.id) || (!p.alive && g.settings.revealOnElimination));
   const job = p.mayor ? '<div class="job mayor">🎩 Mayor</div>' : p.deputy ? '<div class="job deputy">📜 Deputy</div>'
     : p.termLimited && g.phase === 'nominate' ? '<div class="job limited">Term-limited</div>' : '';
-  const office = p.mayor || p.deputy ? 'office' : '';
+  const office = p.mayor ? 'office mayor-seat' : p.deputy ? 'office deputy-seat' : '';
   const pic = avatars[p.id];
   return `<div class="seat ${office} ${p.id === me.id ? 'me' : ''} ${p.alive ? '' : 'dead'} ${pickable ? 'pickable' : ''} ${acting ? 'acting' : ''}"
       style="left:${x}%;top:${y}%" data-seat="${p.id}" ${pickable ? `data-pick="${p.id}"` : ''}>
