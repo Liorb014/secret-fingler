@@ -242,3 +242,9 @@ h1 { white-space: nowrap; }
   .seat.office .job.mayor, .seat.office .job.deputy { margin-top: -14px; font-size: .95rem; padding: 2px 9px; }
   .seat.office .sname { font-size: 1rem; }
 }
+
+.mixrow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #39343f; }
+.mixname { flex: 0 0 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mixrow input[type=range] { flex: 1; margin: 0; padding: 0; accent-color: var(--gold); }
+.mixpct { width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.mic.muted-by-me { filter: grayscale(1); }

@@ -272,7 +272,7 @@ function seatHtml(p, g, me, angle) {
     <div class="avatar pfp ${showRole ? 'r-' + p.role : ''}" ${pic ? avatarStyle(p.id) : ''}>${!p.alive ? '<span class="skull">💀</span>' : pic ? '' : esc(p.name[0].toUpperCase())}
       ${g.phase === 'vote' && p.alive ? `<span class="vbubble ${p.voted ? 'done' : ''}">${p.voted ? '✔' : '…'}</span>` : ''}
       ${lv ? `<span class="vbubble ${lv}">${lv === 'aye' ? '👍' : '👎'}</span>` : ''}
-      ${state.voice.includes(p.id) ? '<span class="mic">🎙️</span>' : ''}
+      ${state.voice.includes(p.id) ? `<span class="mic">${p.id !== me.id && Voice.volOf(p.id) === 0 ? '🔇' : '🎙️'}</span>` : ''}
     </div>
     ${office ? job : ''}<div class="sname">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}${online ? '' : ' ⚠️'}</div>
     ${office ? '' : job}${showRole ? `<div class="job r-${p.role}">${ROLE[p.role]}</div>` : ''}
