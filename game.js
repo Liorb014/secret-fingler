@@ -11,7 +11,7 @@ const DEFAULT_SETTINGS = {
   chaosAfter: 3,          // failed votes in a row before the top decree is enacted (2-4)
   veto: true,             // veto power unlocks after 5 Plot decrees
   finglerKnows: 'auto',   // 'auto' (only in 5-6 player games), 'always', 'never'
-  revealOnElimination: false, // show an eliminated player's role to everyone
+  revealOnElimination: true,  // show an eliminated player's role to everyone
   anonymousVotes: false,  // only show vote totals, not who voted what
   anthem: true,           // anthem plays when a Loyalist is eliminated (this reveals they were a Loyalist)
   turnTimer: 0,           // seconds per action, 0 = off
