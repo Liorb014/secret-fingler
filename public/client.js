@@ -1,7 +1,7 @@
 // Secret Fingler browser client.
 const app = document.getElementById('app');
 const roomInfo = document.getElementById('roomInfo');
-var state = null; let botLevel = localStorage.getItem('fingler-botlevel') || 'normal'; const avatars = {}; let ws, roleShown = false, lastSeq = -1, lastActor = false, prevVoted = null;
+var state = null; let notice = ''; let botLevel = localStorage.getItem('fingler-botlevel') || 'normal'; const avatars = {}; let ws, roleShown = false, lastSeq = -1, lastActor = false, prevVoted = null;
 const saved = () => JSON.parse(localStorage.getItem('fingler') || 'null');
 
 const ROLE = { loyal: 'Loyalist', pacifist: 'Pacifist', fingler: 'The Fingler' };
@@ -28,6 +28,7 @@ function connect() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === 'joined') {
+      notice = '';
       localStorage.setItem('fingler', JSON.stringify({ code: m.code, token: m.token }));
       history.replaceState(null, '', '?room=' + m.code);
       Voice.onReconnect();
@@ -37,12 +38,17 @@ function connect() {
     else if (m.type === 'chat') Social.addChat(m.msg);
     else if (m.type === 'chatHistory') Social.setChat(m.messages);
     else if (['voicePeers', 'signal', 'voiceLeft'].includes(m.type)) Voice.onMessage(m).catch(console.error);
-    else if (m.type === 'error') toast(m.message);
+    else if (m.type === 'serverRestart') { notice = '🔄 The game server is updating to a new version, so this room was closed. Create a new room in a minute.'; }
+    else if (m.type === 'error') {
+      if (m.message === 'No room with that code.') { notice = 'That room no longer exists. The server may have restarted or updated, which closes all rooms. Create a new room to play.'; Voice.reset(); localStorage.removeItem('fingler'); state = null; history.replaceState(null, '', '/'); render(); Voice.ui(); Social.ui(); }
+      else toast(m.message);
+    }
     else if (m.type === 'resumeFailed' || m.type === 'left') {
+      if (m.type === 'resumeFailed') notice = notice || 'Your last room no longer exists. The server may have restarted or updated, which closes all rooms. Create a new room to play.';
       Voice.reset(); localStorage.removeItem('fingler'); state = null; history.replaceState(null, '', '/'); render(); Voice.ui(); Social.ui();
     }
   };
-  ws.onclose = () => { toast('Connection lost, reconnecting…'); setTimeout(connect, 1500); };
+  ws.onclose = () => { toast(notice ? 'Server updating, reconnecting…' : 'Connection lost, reconnecting…'); setTimeout(connect, 1500); };
 }
 var send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
 const act = (action, arg) => send({ type: 'act', action, arg });
@@ -89,6 +95,7 @@ function renderHome() {
   roomInfo.innerHTML = '';
   const code = new URLSearchParams(location.search).get('room') || '';
   app.innerHTML = `
+    ${notice ? `<div class="panel notice" style="max-width:420px;margin:20px auto 0">${esc(notice)}</div>` : ''}
     <div class="panel" style="max-width:420px;margin:20px auto">
       <h2>Join the table</h2>
       <input id="name" placeholder="Your name" maxlength="16" autocomplete="nickname">

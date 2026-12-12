@@ -67,7 +67,8 @@ function scheduleBots(room) {
     setTimeout(() => {
       if (room.game !== g || g.phase === 'over' || !g.actors().includes(id)) return;
       const d = Bots.decide(g, id, b.bot);
-      if (d && !g.act(id, d[0], d[1])) broadcast(room);
+      if (!d || g.act(id, d[0], d[1])) { if (g.actors().includes(id)) g.autoAct(); } // never let a bot stall the game
+      broadcast(room);
     }, delay);
   }
 }
@@ -112,7 +113,7 @@ wss.on('connection', (ws) => {
       const code = m.type === 'create' ? newCode() : String(m.code || '').toUpperCase();
       if (m.type === 'create') rooms.set(code, { code, hostId: null, players: [], game: null, sockets: new Map(), voice: new Set(), chat: [], maxPlayers: 12, settings: { ...DEFAULT_SETTINGS } });
       const r = rooms.get(code);
-      if (!r) return err('No room with that code.');
+      if (!r) return m.type === 'resume' ? send(ws, { type: 'resumeFailed' }) : err('No room with that code.');
       let p = m.token && r.players.find(q => q.token === m.token);
       if (!p) {
         if (m.type === 'resume') return send(ws, { type: 'resumeFailed' });
@@ -227,6 +228,12 @@ wss.on('connection', (ws) => {
       setTimeout(() => { if (!r.sockets.size) rooms.delete(r.code); }, 60 * 60 * 1000);
     }
   });
+});
+
+// Render stops the old server when a new version deploys: warn everyone so they know why the room closed.
+process.on('SIGTERM', () => {
+  for (const r of rooms.values()) for (const ws of r.sockets.values()) send(ws, { type: 'serverRestart' });
+  setTimeout(() => process.exit(0), 500);
 });
 
 server.listen(PORT, () => console.log(`Secret Fingler running on http://localhost:${PORT}`));

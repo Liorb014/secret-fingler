@@ -268,3 +268,4 @@ h1 { white-space: nowrap; }
 .botadd #addBot { flex: 1; }
 .badge.bot { background: #3a6ea5; }
 .xbtn { background: #7a3a3a; color: #fff; padding: 0 7px; min-height: 22px; font-size: .75rem; border-radius: 10px; }
+.notice { border: 2px solid var(--gold); background: #3a3020; }
