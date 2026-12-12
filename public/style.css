@@ -304,3 +304,4 @@ h1 { white-space: nowrap; }
 .table-wrap[class*=" n1"] .seat { width: 84px; }
 .table-wrap .seat.office { width: 160px; }
 @media (max-width: 600px) { .table-wrap[class*=" n1"] .seat { width: 70px; } .table-wrap .seat.office { width: 116px; } }
+.xbtn.edit { background: #4a4453; margin-right: 3px; }

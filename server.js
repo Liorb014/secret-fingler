@@ -143,6 +143,16 @@ wss.on('connection', (ws) => {
       try { room.game = new Game(room.players, room.settings); } catch (e) { return err(e.message); }
       return broadcast(room);
     }
+    if (m.type === 'renameBot') {
+      if (me.id !== room.hostId) return err('Only the host can rename bots.');
+      if (room.game && room.game.phase !== 'over') return err('Bots can only be renamed between games.');
+      const bot = room.players.find(q => q.bot && q.id === m.id);
+      const nn = String(m.name || '').trim().slice(0, 16);
+      if (!bot || !nn) return err('Enter a name.');
+      if (room.players.some(q => q.id !== bot.id && q.name.toLowerCase() === nn.toLowerCase())) return err('That name is taken in this room.');
+      bot.name = nn;
+      return broadcast(room);
+    }
     if (m.type === 'addBot' || m.type === 'removeBot') {
       if (me.id !== room.hostId) return err('Only the host can add or remove bots.');
       if (room.game && room.game.phase !== 'over') return err('Bots can only change between games.');

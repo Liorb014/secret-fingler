@@ -141,7 +141,7 @@ function renderLobby() {
       <div class="row"><button class="secondary" id="copy">Copy link</button><button class="secondary" data-open-look>👤 Profile picture & looks</button></div>
       <div class="players" style="margin:12px 0">${state.lobby.map(p => `
         <div class="player ${p.id === state.you ? 'me' : ''}" data-seat="${p.id}"><div class="lavatar pfp" ${avatarStyle(p.id)}>${avatars[p.id] ? '' : esc(p.name[0].toUpperCase())}</div><div class="name">${esc(p.name)}</div>
-        <div class="badges">${p.bot ? `<span class="badge bot">🤖 ${p.bot[0].toUpperCase() + p.bot.slice(1)}</span>` : ''}${p.bot && isHost ? `<button class="xbtn" data-rmbot="${p.id}" title="Remove bot">✕</button>` : ''}${p.id === state.host ? '<span class="badge mayor">Host</span>' : ''}${state.voice.includes(p.id) ? '<span class="badge">🎙️</span>' : ''}${p.online ? '' : '<span class="badge">offline</span>'}</div></div>`).join('')}
+        <div class="badges">${p.bot ? `<span class="badge bot">🤖 ${p.bot[0].toUpperCase() + p.bot.slice(1)}</span>` : ''}${p.bot && isHost ? `<button class="xbtn edit" data-renamebot="${p.id}" title="Rename bot">✏️</button><button class="xbtn" data-rmbot="${p.id}" title="Remove bot">✕</button>` : ''}${p.id === state.host ? '<span class="badge mayor">Host</span>' : ''}${state.voice.includes(p.id) ? '<span class="badge">🎙️</span>' : ''}${p.online ? '' : '<span class="badge">offline</span>'}</div></div>`).join('')}
       </div>
       ${isHost ? `<div class="botadd"><b>Add a bot</b><div class="seg">${['easy', 'normal', 'smart'].map(l => `<button class="${botLevel === l ? 'on' : ''}" data-botlevel="${l}">${l[0].toUpperCase() + l.slice(1)}</button>`).join('')}</div>
         <button class="secondary" id="addBot" ${n >= state.maxPlayers ? 'disabled' : ''}>🤖 Add bot</button></div>` : ''}
@@ -157,6 +157,11 @@ function renderLobby() {
   if (isHost) document.getElementById('start').onclick = () => send({ type: 'start' });
   document.getElementById('addBot')?.addEventListener('click', () => send({ type: 'addBot', level: botLevel }));
   document.querySelectorAll('[data-botlevel]').forEach(b => b.onclick = () => { botLevel = b.dataset.botlevel; localStorage.setItem('fingler-botlevel', botLevel); render(); });
+  document.querySelectorAll('[data-renamebot]').forEach(b => b.onclick = () => {
+    const bot = state.lobby.find(p => p.id === b.dataset.renamebot);
+    const nn = prompt('New name for this bot (up to 16 characters):', bot.name);
+    if (nn && nn.trim()) send({ type: 'renameBot', id: bot.id, name: nn.trim() });
+  });
   document.querySelectorAll('[data-rmbot]').forEach(b => b.onclick = () => send({ type: 'removeBot', id: b.dataset.rmbot }));
   document.querySelectorAll('[data-max]').forEach(b => b.onclick = () => send({ type: 'setMax', value: state.maxPlayers + Number(b.dataset.max) }));
   const ts = document.getElementById('timerSlider');
