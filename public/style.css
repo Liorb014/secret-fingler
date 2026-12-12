@@ -424,3 +424,14 @@ button.danger { background: #b8352b; color: #fff; }
   78% { transform: none; opacity: 1; }
   100% { transform: translateZ(-300px) rotateX(-20deg); opacity: 0; }
 }
+/* Ending: the two words slam away in opposite directions */
+.yt.s-combo .w { animation: ytShake 1.5s both; }
+@keyframes ytShake {
+  0%, 52% { transform: none; }
+  55% { transform: translate(-6px, 4px); } 58% { transform: translate(5px, -3px); } 61% { transform: translate(-3px, 2px); } 64%, 100% { transform: none; }
+}
+.yt .half { display: inline-block; font-weight: inherit; transform-style: preserve-3d; }
+.yt.s-combo .half:first-child { animation: ytOutL 1.5s cubic-bezier(.6,0,.9,.4) both; }
+.yt.s-combo .half:last-child { animation: ytOutR 1.5s cubic-bezier(.6,0,.9,.4) both; }
+@keyframes ytOutL { 0%, 74% { transform: none; opacity: 1; } 100% { transform: translateX(-75vw) rotateY(-70deg) rotateZ(-12deg); opacity: 0; } }
+@keyframes ytOutR { 0%, 74% { transform: none; opacity: 1; } 100% { transform: translateX(75vw) rotateY(70deg) rotateZ(12deg); opacity: 0; } }

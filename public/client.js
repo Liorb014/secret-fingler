@@ -84,7 +84,9 @@ function sounds(first) {
 function yourTurnFx() {
   document.querySelector('.yt')?.remove();
   const d = document.createElement('div'); d.className = 'yt s-combo';
-  d.innerHTML = '<div class="w">' + [...'YOUR TURN'].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('') + '</div>';
+  let i = 0;
+  const word = w => `<b class="half">${[...w].map(c => `<span style="--i:${i++}">${c}</span>`).join('')}</b>`;
+  d.innerHTML = `<div class="w">${word('YOUR')}<span style="--i:4">&nbsp;</span>${word('TURN')}</div>`;
   document.body.appendChild(d);
   setTimeout(() => d.remove(), 1700);
 }
