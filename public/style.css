@@ -363,3 +363,8 @@ button.icon.gear { font-size: 1.35rem; }
 button.danger { background: #b8352b; color: #fff; }
 .chathead [data-close], #chatClose { color: #fff; font-size: 1.25rem; opacity: .9; background: rgba(255,255,255,.08); border-radius: 50%; width: 34px; height: 34px; padding: 0; }
 .chathead [data-close]:hover, #chatClose:hover { background: rgba(255,255,255,.18); }
+
+/* Bigger table */
+.table { left: 10%; right: 10%; top: 12%; bottom: 12%; }
+@media (max-width: 600px) { .table { left: 13%; right: 13%; top: 10%; bottom: 10%; } }
+@media (min-width: 800px) { .table-wrap { width: 84%; } }
