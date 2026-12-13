@@ -86,7 +86,8 @@ function yourTurnFx() {
   const d = document.createElement('div'); d.className = 'yt s-combo';
   let i = 0;
   const word = w => `<b class="half">${[...w].map(c => `<span style="--i:${i++}">${c}</span>`).join('')}</b>`;
-  d.innerHTML = `<div class="w">${word('YOUR')}<span style="--i:4">&nbsp;</span>${word('TURN')}</div>`;
+  const he = window.I18N && I18N.lang === 'he';
+  d.innerHTML = `<div class="w"${he ? ' dir="rtl"' : ''}>${word(he ? 'התור' : 'YOUR')}<span style="--i:4">&nbsp;</span>${word(he ? 'שלך' : 'TURN')}</div>`;
   document.body.appendChild(d);
   setTimeout(() => d.remove(), 1700);
 }
