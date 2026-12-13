@@ -488,3 +488,21 @@ button.danger { background: #b8352b; color: #fff; }
 .vsegs { display: flex; gap: 4px; margin-top: 6px; }
 .vsegs i { flex: 1; height: 10px; border-radius: 5px; background: rgba(255,255,255,.12); transition: background .3s; }
 .vsegs i.on { background: linear-gradient(90deg, #ffe08a, #e8b64c); box-shadow: 0 0 8px rgba(232,182,76,.6); }
+/* Compact vote panel on phones */
+@media (max-width: 600px) {
+  .ballot { padding: 8px 10px; }
+  .ballot-title { display: none; }
+  .gov { gap: 4px; margin-bottom: 8px; flex-wrap: nowrap; }
+  .gchip { padding: 3px 8px; font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48%; }
+  .gchip small { display: none; }
+  .vb { font-size: 1.1rem; padding: 8px 0; border-radius: 10px; }
+  .vb span { font-size: 1.2rem; }
+  .myvote { display: none; }
+  .vmeter { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+  .vcount { white-space: nowrap; font-size: .8rem; }
+  .vcount b { font-size: 1.4rem; } .vcount span { font-size: 1rem; margin-right: 3px; }
+  .vsegs { flex: 1; margin-top: 0; } .vsegs i { height: 8px; }
+}
+/* Room above the top seat (and its chair) so it never touches the action panel */
+.table-wrap { margin-top: 72px; }
+@media (max-width: 600px) { .table-wrap { margin-top: 56px; } }
