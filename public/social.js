@@ -1,6 +1,7 @@
 // Reactions, chat, profile picture and appearance settings.
 const Social = (() => {
   const REACTIONS = ['😡', '😄', '😎', '💩', '😢', '🤔', '😱', '🤣', '🤫', '👀', '🔥', '🤡', '🙏', '🫡', '🤥', '☝️'];
+  const svg = x => `url('data:image/svg+xml,${encodeURIComponent(x)}')`;
   const BGS = {
     dark: ['Dark', '#1d1a22'],
     midnight: ['Midnight', 'radial-gradient(ellipse at top, #1c2b4a, #0b1020 70%)'],
@@ -9,6 +10,15 @@ const Social = (() => {
     wood: ['Wood', 'repeating-linear-gradient(90deg, #3a2716 0 40px, #33220f 40px 80px)'],
     sunset: ['Sunset', 'linear-gradient(160deg, #3b1f4a, #6b2d3a 50%, #2a1530)'],
     ocean: ['Ocean', 'linear-gradient(180deg, #0d3b4f, #06202c)'],
+    // Drawn patterns
+    parlor: ['Parlor', `${svg('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="80"><g fill="none" stroke="#7a2a3a" stroke-width="2" opacity=".7"><path d="M30 6 C42 20 42 34 30 40 C18 34 18 20 30 6Z"/><path d="M30 40 C40 46 44 56 30 74 C16 56 20 46 30 40Z"/><circle cx="30" cy="40" r="3" fill="#8a3446"/></g><circle cx="0" cy="0" r="2" fill="#6a2232"/><circle cx="60" cy="0" r="2" fill="#6a2232"/><circle cx="0" cy="80" r="2" fill="#6a2232"/><circle cx="60" cy="80" r="2" fill="#6a2232"/></svg>')}, linear-gradient(#3a1420, #24090f)`],
+    chess: ['Chess floor', 'repeating-conic-gradient(#2b2532 0 25%, #17131b 0 50%) 0 0 / 70px 70px'],
+    stars: ['Starry night', `radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 80px 120px, #ddd, transparent), radial-gradient(1.5px 1.5px at 150px 60px, #fff8c8, transparent), radial-gradient(1px 1px at 190px 170px, #fff, transparent), radial-gradient(1px 1px at 110px 190px, #cfe, transparent), radial-gradient(1.2px 1.2px at 50px 160px, #fff, transparent) 0 0 / 220px 220px, radial-gradient(ellipse at top, #1b2350, #070915 75%)`],
+    bricks: ['Bricks', `${svg('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#3a1f18"/><g fill="#5a2c20" stroke="#2a1510" stroke-width="2"><rect x="1" y="1" width="38" height="18" rx="2"/><rect x="41" y="1" width="38" height="18" rx="2"/><rect x="-19" y="21" width="38" height="18" rx="2"/><rect x="21" y="21" width="38" height="18" rx="2"/><rect x="61" y="21" width="38" height="18" rx="2"/></g></svg>')}, #2a1510`],
+    rays: ['Sunburst', 'repeating-conic-gradient(from 0deg at 50% 0%, #4d1414 0 5deg, #2e0a0a 5deg 10deg)'],
+    deco: ['Art deco', `${svg('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"><g fill="none" stroke="#c9a14a" stroke-width="1.5" opacity=".45"><circle cx="30" cy="30" r="28"/><circle cx="30" cy="30" r="20"/><circle cx="30" cy="30" r="12"/><circle cx="0" cy="0" r="28"/><circle cx="0" cy="0" r="20"/><circle cx="0" cy="0" r="12"/><circle cx="60" cy="0" r="28"/><circle cx="60" cy="0" r="20"/><circle cx="60" cy="0" r="12"/></g></svg>')}, #16141c`],
+    blueprint: ['Blueprint', 'linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px) 0 0 / 120px 120px, linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px) 0 0 / 120px 120px, #12305a'],
+    fingers: ['Fingers', `${svg('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><g font-size="26" opacity=".13"><text x="10" y="40" transform="rotate(-15 22 30)">☝️</text><text x="70" y="100" transform="rotate(20 82 90)">☝️</text><text x="75" y="35">🕊️</text><text x="12" y="105">🗡️</text></g></svg>')}, radial-gradient(ellipse at top, #2a2436, #141118 75%)`],
   };
   const FELTS = {
     green: ['Green', '#2f6b4a', '#173a28', '#6b4423'],
@@ -38,6 +48,7 @@ const Social = (() => {
 
   function applyLook() {
     document.body.style.background = (BGS[look.bg] || BGS.dark)[1];
+    document.body.style.backgroundAttachment = 'fixed';
     document.body.style.backgroundAttachment = 'fixed';
     const f = FELTS[look.felt] || FELTS.green;
     document.documentElement.style.setProperty('--felt1', f[1]);
