@@ -120,7 +120,15 @@ function rulesHtml() {
 function fitTable() {
   const wrap = document.querySelector('.table-wrap'), log = document.getElementById('log');
   if (!wrap) return;
-  if (innerWidth < 800) { wrap.style.width = ''; if (log) log.style.maxHeight = ''; return; }
+  if (innerWidth < 800) {
+    // Phones: shrink the table so the banner, action panel, role card and table fit on one screen.
+    if (log) log.style.maxHeight = '';
+    const avail = innerHeight - (wrap.getBoundingClientRect().top + scrollY) - 150;
+    const ratio = innerWidth < 600 ? 4 / 5 : 3 / 4; // width / height of .table-wrap
+    const w = Math.max(250, Math.min(wrap.parentElement.clientWidth, avail * ratio));
+    wrap.style.width = w + 'px'; wrap.style.marginLeft = wrap.style.marginRight = 'auto';
+    return;
+  }
   const bottom = 130; // reactions + voice bars
   const parentW = wrap.parentElement.clientWidth;
   const avail = innerHeight - (wrap.getBoundingClientRect().top + scrollY) - bottom - 40;
@@ -140,7 +148,7 @@ function render() {
   clearInterval(render.timer);
   if (!state) return renderHome();
   roomInfo.innerHTML = `<span class="roomword">Room </span><b>${esc(state.code)}</b>`;
-  if (!state.game) return renderLobby();
+  if (!state.game) { window._hadGame = false; return renderLobby(); }
   renderGame();
 }
 
@@ -404,14 +412,15 @@ function renderGame() {
   const n = g.players.length, myIdx = g.players.indexOf(me);
   const seats = g.players.map((p, i) => seatHtml(p, g, me, Math.PI / 2 + 2 * Math.PI * ((i - myIdx + n) % n) / n)).join('');
   const wide = innerWidth >= 800; lastWide = wide;
+  if (!window._hadGame) { window._hadGame = true; scrollTo(0, 0); }
   app.innerHTML = `
     ${turn.html ? `<div class="turn ${turn.mine ? 'mine' : ''}">${turn.html}<span id="clock"></span></div>` : ''}
     <div class="layout">
       <div>
-        ${wide ? '' : actionHtml}
+        ${wide ? '' : actionHtml}${wide ? '' : roleCard(me, g)}
         <div class="table-wrap n${Math.min(n, 20)}"><div class="table">${boardHtml(g)}</div>${seats}</div>
       </div>
-      <div class="side">${wide ? actionHtml : ''}${roleCard(me, g)}<div class="panel"><h2>History</h2><div class="log" id="log">${historyHtml(g)}</div></div></div>
+      <div class="side">${wide ? actionHtml + roleCard(me, g) : ''}<div class="panel"><h2>History</h2><div class="log" id="log">${historyHtml(g)}</div></div></div>
     </div>`;
   const log = document.getElementById('log'); fitTable(); log.scrollTop = log.scrollHeight;
   if (g.deadline) {

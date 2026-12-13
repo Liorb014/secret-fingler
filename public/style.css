@@ -563,3 +563,16 @@ button.icon.lang { font-weight: 800; font-size: .95rem; min-width: 40px; border:
 .modal-body.help { max-width: 680px; }
 .modal-body.help .rules { margin: 0 !important; padding: 0; background: none; box-shadow: none; border: 0; }
 .modal-body.help .rroles { grid-template-columns: 1fr; }
+/* Phones: compact role card above the table */
+@media (max-width: 799px) {
+  #role { padding: 6px 10px; margin-bottom: 8px; }
+  #role .big { font-size: 1.05rem; } #role .small { font-size: .75rem; }
+}
+@media (max-width: 600px) { .table-wrap { margin-top: 40px; margin-bottom: 70px; } }
+/* Seats you can pick: strong pulsing glow (easy to see on phones too) */
+.seat.pickable .avatar { border-color: #fff; animation: pickGlow 1s ease-in-out infinite; }
+@keyframes pickGlow {
+  0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 10px 3px rgba(var(--gold-rgb), .7); }
+  50% { box-shadow: 0 0 0 5px var(--gold), 0 0 26px 10px rgba(var(--gold-rgb), .9); }
+}
+.seat.pickable .sname { color: var(--gold-light); }
