@@ -27,6 +27,7 @@ function connect() {
   };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    if (m.type === 'state' || m.type === 'error') replies++;
     if (m.type === 'joined') {
       notice = '';
       localStorage.setItem('fingler', JSON.stringify({ code: m.code, token: m.token }));
@@ -45,7 +46,7 @@ function connect() {
     else if (m.type === 'serverRestart') { notice = '🔄 The game server is updating to a new version, so this room was closed. Create a new room in a minute.'; }
     else if (m.type === 'error') {
       if (m.message === 'No room with that code.') { notice = 'That room no longer exists. The server may have restarted or updated, which closes all rooms. Create a new room to play.'; Voice.reset(); localStorage.removeItem('fingler'); state = null; history.replaceState(null, '', '/'); render(); Voice.ui(); Social.ui(); }
-      else toast(m.message);
+      else { toast(m.message); if (state && state.game) render(); }
     }
     else if (m.type === 'resumeFailed' || m.type === 'left') {
       if (m.type === 'resumeFailed') notice = notice || 'Your last room no longer exists. The server may have restarted or updated, which closes all rooms. Create a new room to play.';
@@ -54,8 +55,20 @@ function connect() {
   };
   ws.onclose = () => { toast(notice ? 'Server updating, reconnecting…' : 'Connection lost, reconnecting…'); setTimeout(connect, 1500); };
 }
-var send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
-const act = (action, arg) => send({ type: 'act', action, arg });
+var send = (o) => { if (ws.readyState !== 1) return false; ws.send(JSON.stringify(o)); return true; };
+// Every game move expects an answer from the server. If none comes (a phone's connection can die
+// silently, e.g. while the server updates), restore the screen and reconnect so the player can retry.
+let replies = 0;
+function reconnectNow() { const old = ws; old.onclose = old.onmessage = null; try { old.close(); } catch {} connect(); }
+const act = (action, arg) => {
+  const before = replies;
+  if (!send({ type: 'act', action, arg })) { toast('Reconnecting… try again in a moment.'); render(); reconnectNow(); return; }
+  setTimeout(() => {
+    if (replies !== before) return;
+    toast("That move didn't go through. Reconnecting… try again in a moment.");
+    render(); reconnectNow();
+  }, 3500);
+};
 
 // Play sounds for whatever just happened.
 function sounds(first) {
