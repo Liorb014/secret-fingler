@@ -28,7 +28,9 @@ const Social = (() => {
     black: ['Black', '#3a3a3a', '#111', '#c9a64a'],
     gold: ['Gold', '#a8873a', '#5a4515', '#3a2a1a'],
   };
-  const look = Object.assign({ bg: 'dark', felt: 'green' }, JSON.parse(localStorage.getItem('fingler-look') || '{}'));
+  const ACCENTS = { gold: ['Mustard', '#e8b64c'], mint: ['Mint', '#4fd1a5'], sky: ['Sky', '#5bb8f5'], rose: ['Rose', '#f06b9b'],
+    violet: ['Violet', '#a98cf0'], orange: ['Orange', '#f2913d'], lime: ['Lime', '#b5e34f'], red: ['Red', '#e5534b'], white: ['Silver', '#d9dce3'] };
+  const look = Object.assign({ bg: 'dark', felt: 'green', accent: '#e8b64c' }, JSON.parse(localStorage.getItem('fingler-look') || '{}'));
   // Ready-made profile pictures: an emoji on a coloured gradient, drawn in the browser.
   const PRESETS = [['🦊', '#e57373'], ['🐼', '#64b5f6'], ['🐸', '#81c784'], ['🦁', '#ffb74d'], ['🐙', '#ba68c8'], ['🐯', '#4db6ac'],
     ['🦄', '#f06292'], ['🐻', '#a1887f'], ['🐤', '#fff176'], ['🐺', '#90a4ae'], ['🐵', '#ffcc80'], ['🐧', '#4fc3f7'],
@@ -54,6 +56,14 @@ const Social = (() => {
     document.documentElement.style.setProperty('--felt1', f[1]);
     document.documentElement.style.setProperty('--felt2', f[2]);
     document.documentElement.style.setProperty('--rim', f[3]);
+    // Accent color (buttons, highlights, your-turn banner)
+    const hex = /^#[0-9a-f]{6}$/i.test(look.accent) ? look.accent : '#e8b64c';
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const root = document.documentElement.style;
+    root.setProperty('--gold', hex);
+    root.setProperty('--gold-rgb', `${r},${g},${b}`);
+    root.setProperty('--gold-light', `rgb(${[r, g, b].map(v => Math.round(v + (255 - v) * .45)).join(',')})`);
+    root.setProperty('--on-gold', (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1d1a22' : '#ffffff');
     localStorage.setItem('fingler-look', JSON.stringify(look));
   }
 
@@ -141,6 +151,9 @@ const Social = (() => {
       <div class="presets">${PRESETS.map(([e, c], i) => `<button class="preset${localStorage.getItem('fingler-preset') == i && avatars[me] ? ' on' : ''}" data-preset="${i}" style="background:linear-gradient(135deg, ${c}, #1d1a22)">${e}</button>`).join('')}</div>` : ''}
       <div class="setting"><div><b>Background</b><div class="muted small">Only changes your screen.</div></div></div>
       <div class="swatches">${Object.entries(BGS).map(([k, [n, v]]) => `<button class="swatch ${look.bg === k ? 'on' : ''}" data-bg="${k}" style="background:${v}">${n}</button>`).join('')}</div>
+      <div class="setting"><div><b>Highlight color</b><div class="muted small">Buttons, glows and your-turn banner. Only your screen.</div></div></div>
+      <div class="swatches accents">${Object.entries(ACCENTS).map(([k, [n, c]]) => `<button class="swatch acc ${look.accent.toLowerCase() === c ? 'on' : ''}" data-accent="${c}" style="background:${c}" title="${n}">${n}</button>`).join('')}
+        <label class="swatch acc custom" title="Pick any color">🎨 Custom<input type="color" id="accentPick" value="${look.accent}"></label></div>
       <div class="setting"><div><b>Table color</b></div></div>
       <div class="swatches">${Object.entries(FELTS).map(([k, [n, a, b, rim]]) => `<button class="swatch ${look.felt === k ? 'on' : ''}" data-felt="${k}" style="background:radial-gradient(${a}, ${b});border-color:${rim}">${n}</button>`).join('')}</div>
     </div>`;
@@ -154,8 +167,11 @@ const Social = (() => {
       if (t.dataset.randompic !== undefined) { const r = Math.floor(Math.random() * PRESETS.length); localStorage.setItem('fingler-preset', r); send({ type: 'avatar', data: presetImage(PRESETS[r]) }); setTimeout(openLook, 250); }
       if (t.dataset.bg) { look.bg = t.dataset.bg; applyLook(); openLook(); }
       if (t.dataset.felt) { look.felt = t.dataset.felt; applyLook(); openLook(); }
+      if (t.dataset.accent) { look.accent = t.dataset.accent; applyLook(); openLook(); }
     };
     document.body.appendChild(m);
+    const ap = m.querySelector('#accentPick');
+    if (ap) { ap.oninput = () => { look.accent = ap.value; applyLook(); }; ap.onchange = () => openLook(); }
   }
   function closeLook() { document.getElementById('lookModal')?.remove(); }
 
