@@ -91,6 +91,21 @@ function yourTurnFx() {
   setTimeout(() => d.remove(), 1700);
 }
 
+// On computers, size the table so the whole game fits on screen without scrolling.
+function fitTable() {
+  const wrap = document.querySelector('.table-wrap'), log = document.getElementById('log');
+  if (!wrap) return;
+  if (innerWidth < 800) { wrap.style.width = ''; if (log) log.style.maxHeight = ''; return; }
+  const bottom = 130; // reactions + voice bars
+  const parentW = wrap.parentElement.clientWidth;
+  const avail = innerHeight - (wrap.getBoundingClientRect().top + scrollY) - bottom - 40;
+  const w = Math.max(480, Math.min(parentW * 0.84, avail * 4 / 3));
+  wrap.style.width = w + 'px';
+  if (log) log.style.maxHeight = Math.max(120, innerHeight - (log.getBoundingClientRect().top + scrollY) - bottom) + 'px';
+}
+let lastWide = null;
+addEventListener('resize', () => { if (state && state.game && (innerWidth >= 800) !== lastWide) render(); else fitTable(); });
+
 function banner(text) {
   const b = document.createElement('div'); b.className = 'flash'; b.textContent = text;
   document.body.appendChild(b); setTimeout(() => b.remove(), 5000);
@@ -362,16 +377,17 @@ function renderGame() {
   // Seat everyone around the table with me at the bottom.
   const n = g.players.length, myIdx = g.players.indexOf(me);
   const seats = g.players.map((p, i) => seatHtml(p, g, me, Math.PI / 2 + 2 * Math.PI * ((i - myIdx + n) % n) / n)).join('');
+  const wide = innerWidth >= 800; lastWide = wide;
   app.innerHTML = `
     ${turn.html ? `<div class="turn ${turn.mine ? 'mine' : ''}">${turn.html}<span id="clock"></span></div>` : ''}
     <div class="layout">
       <div>
-        ${actionHtml}
+        ${wide ? '' : actionHtml}
         <div class="table-wrap n${Math.min(n, 20)}"><div class="table">${boardHtml(g)}</div>${seats}</div>
       </div>
-      <div>${roleCard(me, g)}<div class="panel"><h2>History</h2><div class="log" id="log">${historyHtml(g)}</div></div></div>
+      <div class="side">${wide ? actionHtml : ''}${roleCard(me, g)}<div class="panel"><h2>History</h2><div class="log" id="log">${historyHtml(g)}</div></div></div>
     </div>`;
-  const log = document.getElementById('log'); log.scrollTop = log.scrollHeight;
+  const log = document.getElementById('log'); fitTable(); log.scrollTop = log.scrollHeight;
   if (g.deadline) {
     const tick = () => {
       const s = Math.max(0, Math.ceil((g.deadline - Date.now()) / 1000));
