@@ -22,6 +22,18 @@ const I18N = (() => {
     'The Fingler was elected Deputy.': 'הפינגלר נבחר לסגן.', 'The Fingler was eliminated.': 'הפינגלר חוסל.' };
 
   const D = Object.assign({
+    // Home page: roles and how to play
+    'Roles': 'תפקידים', 'Loyalists': 'נאמנים', 'Pacifists': 'פציפיסטים', 'The majority': 'הרוב', "The Fingler's helpers": 'העוזרים של הפינגלר',
+    'Secret leader of the Pacifists': 'המנהיג הסודי של הפציפיסטים',
+    "Pass 5 Loyal decrees, or find and eliminate the Fingler. You don't know who anyone is.": 'העבירו 5 צווי נאמנות, או מצאו וחסלו את הפינגלר. אתם לא יודעים מי זה מי.',
+    'Pass 6 Plot decrees, or get the Fingler elected Deputy after 3 Plot decrees. Lie, blame others and protect the Fingler.': 'העבירו 6 צווי מזימה, או גרמו לפינגלר להיבחר לסגן אחרי 3 צווי מזימה. שקרו, האשימו אחרים והגנו על הפינגלר.',
+    'Look trustworthy and get elected Deputy once 3 Plot decrees are on the board. If you are eliminated, the Pacifists lose.': 'תיראה אמין ותיבחר לסגן כשיש 3 צווי מזימה על הלוח. אם תחוסל, הפציפיסטים מפסידים.',
+    'Each round': 'בכל סיבוב', '🎩 Mayor': '🎩 ראש העיר', '🗳️ Vote': '🗳️ הצבעה', '📜 Decrees': '📜 צווים', '⚡ Powers': '⚡ כוחות',
+    'The Mayor nominates a Deputy. The Mayor job moves to the next player every round.': 'ראש העיר ממנה סגן. תפקיד ראש העיר עובר לשחקן הבא בכל סיבוב.',
+    'Everyone votes Ya! or Nein! on the pair. If the vote fails 3 times in a row, the top decree is enacted automatically.': 'כולם מצביעים בעד או נגד על הזוג. אם ההצבעה נכשלת 3 פעמים ברצף, הצו העליון עובר אוטומטית.',
+    'The Mayor draws 3 decrees, discards 1 in secret and hands 2 to the Deputy. The Deputy enacts 1 of them.': 'ראש העיר שולף 3 צווים, זורק 1 בסוד ומעביר 2 לסגן. הסגן מעביר אחד מהם.',
+    'Some Plot decrees give the Mayor a power: peek at the deck, investigate a player, pick the next Mayor, or eliminate a player.': 'חלק מצווי המזימה נותנים לראש העיר כוח: הצצה בחפיסה, חקירת שחקן, בחירת ראש העיר הבא או חיסול שחקן.',
+    'Talk, accuse and bluff in voice chat. Nobody can prove what cards they really got.': "דברו, האשימו ובלפו בצ'אט הקולי. אף אחד לא יכול להוכיח אילו קלפים באמת קיבל.",
     // Home, lobby, header
     'Join the table': 'הצטרפות לשולחן', 'PH:Your name': 'השם שלך', 'PH:Room code': 'קוד חדר', 'Join room': 'הצטרף לחדר',
     'Create new room': 'צור חדר חדש', '5 to 12 players (the host can raise it). One person creates a room and shares the code or link.': '5 עד 12 שחקנים (המארח יכול להגדיל). אדם אחד יוצר חדר ומשתף את הקוד או הקישור.',

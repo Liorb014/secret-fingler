@@ -547,3 +547,16 @@ button.icon.lang { font-weight: 800; font-size: .95rem; min-width: 40px; border:
 [dir=rtl] .table-wrap .sname, [dir=rtl] .table-wrap .job, [dir=rtl] .board .label, [dir=rtl] .board .tracker { direction: rtl; }
 [dir=rtl] .yt { direction: ltr; }
 [dir=rtl] .vb, [dir=rtl] .log .vj, [dir=rtl] .log .vn { unicode-bidi: isolate; } [dir=rtl] .vb { direction: ltr; }
+/* Home page roles */
+.rules h2 { margin: 6px 0 10px; }
+.rroles { display: grid; gap: 10px; margin-bottom: 14px; }
+@media (min-width: 640px) { .rroles { grid-template-columns: repeat(3, 1fr); } }
+.rrole { display: flex; gap: 10px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.04); border-top: 4px solid; }
+.rrole.loyal { border-color: var(--loyal); } .rrole.plot { border-color: var(--plot); } .rrole.fingler { border-color: #000; background: rgba(0,0,0,.25); }
+.ricon { font-size: 1.8rem; line-height: 1; }
+.rrole b { font-size: 1.05rem; } .rteam { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin: 2px 0 6px; }
+.rrole p { margin: 0; font-size: .88rem; line-height: 1.4; }
+.rsteps { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
+.rsteps li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.rsteps li b { flex: 0 0 104px; color: var(--gold); }
+.rsteps li span { font-size: .9rem; line-height: 1.4; }

@@ -93,6 +93,27 @@ function yourTurnFx() {
 }
 
 // On computers, size the table so the whole game fits on screen without scrolling.
+// Roles and a short how-to-play, shown on the home page.
+function rulesHtml() {
+  const role = (cls, icon, name, team, text) => `<div class="rrole ${cls}"><div class="ricon">${icon}</div><div><b>${name}</b><div class="rteam">${team}</div><p>${text}</p></div></div>`;
+  return `<div class="panel rules" style="max-width:640px;margin:0 auto 20px">
+    <h2>Roles</h2>
+    <div class="rroles">
+      ${role('loyal', '🕊️', 'Loyalists', 'The majority', 'Pass 5 Loyal decrees, or find and eliminate the Fingler. You don\'t know who anyone is.')}
+      ${role('plot', '🗡️', 'Pacifists', "The Fingler's helpers", 'Pass 6 Plot decrees, or get the Fingler elected Deputy after 3 Plot decrees. Lie, blame others and protect the Fingler.')}
+      ${role('fingler', '☝️', 'The Fingler', 'Secret leader of the Pacifists', 'Look trustworthy and get elected Deputy once 3 Plot decrees are on the board. If you are eliminated, the Pacifists lose.')}
+    </div>
+    <h2>Each round</h2>
+    <ol class="rsteps">
+      <li><b>🎩 Mayor</b><span>The Mayor nominates a Deputy. The Mayor job moves to the next player every round.</span></li>
+      <li><b>🗳️ Vote</b><span>Everyone votes Ya! or Nein! on the pair. If the vote fails 3 times in a row, the top decree is enacted automatically.</span></li>
+      <li><b>📜 Decrees</b><span>The Mayor draws 3 decrees, discards 1 in secret and hands 2 to the Deputy. The Deputy enacts 1 of them.</span></li>
+      <li><b>⚡ Powers</b><span>Some Plot decrees give the Mayor a power: peek at the deck, investigate a player, pick the next Mayor, or eliminate a player.</span></li>
+    </ol>
+    <p class="muted">Talk, accuse and bluff in voice chat. Nobody can prove what cards they really got.</p>
+  </div>`;
+}
+
 function fitTable() {
   const wrap = document.querySelector('.table-wrap'), log = document.getElementById('log');
   if (!wrap) return;
@@ -131,7 +152,8 @@ function renderHome() {
       <input id="code" placeholder="Room code" maxlength="4" value="${esc(code)}" style="text-transform:uppercase">
       <div class="row"><button id="join">Join room</button><button id="create" class="secondary">Create new room</button></div>
       <p class="muted">5 to 12 players (the host can raise it). One person creates a room and shares the code or link.</p>
-    </div>`;
+    </div>
+    ${rulesHtml()}`;
   const name = () => document.getElementById('name').value;
   document.getElementById('join').onclick = () => send({ type: 'join', name: name(), code: document.getElementById('code').value });
   document.getElementById('create').onclick = () => send({ type: 'create', name: name() });
