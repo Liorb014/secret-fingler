@@ -214,7 +214,13 @@ wss.on('connection', (ws) => {
       const level = Bots.LEVELS.includes(m.level) ? m.level : 'normal';
       const used = new Set(room.players.map(q => q.name.toLowerCase()));
       const name = (Bots.BOT_NAMES.find(n => !used.has(n.toLowerCase()) && !used.has((n + ' 🤖').toLowerCase())) || 'Bot' + room.players.length) + ' 🤖';
-      room.players.push({ id: crypto.randomUUID(), name, token: null, bot: level });
+      // Give the bot a random preset picture that no other bot in the room has (the client draws it).
+      const taken = new Set(room.players.map(q => q.avatar).filter(a => a && a.startsWith('preset:')));
+      const free = Array.from({ length: 24 }, (_, i) => 'preset:' + i).filter(a => !taken.has(a));
+      const avatar = free.length ? free[Math.floor(Math.random() * free.length)] : 'preset:' + Math.floor(Math.random() * 24);
+      const bot = { id: crypto.randomUUID(), name, token: null, bot: level, avatar };
+      room.players.push(bot);
+      for (const q of room.players) send(room.sockets.get(q.id), { type: 'avatars', avatars: { [bot.id]: avatar } });
       return broadcast(room);
     }
     if (m.type === 'setMax') {

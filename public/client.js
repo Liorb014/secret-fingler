@@ -33,7 +33,10 @@ function connect() {
       history.replaceState(null, '', '?room=' + m.code);
       Voice.onReconnect();
     } else if (m.type === 'state') { const first = !state; state = m; sounds(first); render(); Voice.ui(); Social.ui(); }
-    else if (m.type === 'avatars') { Object.assign(avatars, m.avatars); if (state) render(); }
+    else if (m.type === 'avatars') {
+      for (const [id, a] of Object.entries(m.avatars)) avatars[id] = typeof a === 'string' && a.startsWith('preset:') ? Social.presetUrl(+a.slice(7)) : a;
+      if (state) render();
+    }
     else if (m.type === 'reaction') Social.showReaction(m.id, m.emoji);
     else if (m.type === 'chat') Social.addChat(m.msg);
     else if (m.type === 'chatHistory') Social.setChat(m.messages);

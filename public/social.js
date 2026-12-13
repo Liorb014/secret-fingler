@@ -181,5 +181,7 @@ const Social = (() => {
   }
 
   build(); applyLook();
-  return { ui, addChat, setChat, showReaction, openLook };
+  const presetCache = {};
+  const presetUrl = n => presetCache[n] || (presetCache[n] = PRESETS[n % PRESETS.length] ? presetImage(PRESETS[n % PRESETS.length]) : '');
+  return { ui, addChat, setChat, showReaction, openLook, presetUrl };
 })();
