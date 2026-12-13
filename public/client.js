@@ -28,12 +28,13 @@ function connect() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === 'state' || m.type === 'error') replies++;
+    if (m.type === 'error') pendingMove = null;
     if (m.type === 'joined') {
       notice = '';
       localStorage.setItem('fingler', JSON.stringify({ code: m.code, token: m.token }));
       history.replaceState(null, '', '?room=' + m.code);
       Voice.onReconnect();
-    } else if (m.type === 'state') { const first = !state; state = m; sounds(first); render(); Voice.ui(); Social.ui(); }
+    } else if (m.type === 'state') { const first = !state; state = m; sounds(first); render(); Voice.ui(); Social.ui(); if (pendingMove && pendingMove.waiting) resendMove(); else if (pendingMove) pendingMove = null; }
     else if (m.type === 'avatars') {
       for (const [id, a] of Object.entries(m.avatars)) avatars[id] = typeof a === 'string' && a.startsWith('preset:') ? Social.presetUrl(+a.slice(7)) : a;
       if (state) render();
@@ -58,17 +59,26 @@ function connect() {
 var send = (o) => { if (ws.readyState !== 1) return false; ws.send(JSON.stringify(o)); return true; };
 // Every game move expects an answer from the server. If none comes (a phone's connection can die
 // silently, e.g. while the server updates), restore the screen and reconnect so the player can retry.
-let replies = 0;
+let replies = 0, pendingMove = null;
 function reconnectNow() { const old = ws; old.onclose = old.onmessage = null; try { old.close(); } catch {} connect(); }
-const act = (action, arg) => {
-  const before = replies;
-  if (!send({ type: 'act', action, arg })) { toast('Reconnecting… try again in a moment.'); render(); reconnectNow(); return; }
-  setTimeout(() => {
-    if (replies !== before) return;
-    toast("That move didn't go through. Reconnecting… try again in a moment.");
-    render(); reconnectNow();
-  }, 3500);
+const act = (action, arg, tries = 0) => {
+  const before = replies, phase = state && state.game && state.game.phase;
+  pendingMove = { action, arg, phase, tries };
+  if (send({ type: 'act', action, arg })) setTimeout(() => {
+    if (replies !== before || pendingMove?.action !== action) return;
+    if (tries >= 3) { pendingMove = null; toast("That move didn't go through. Please try again."); render(); return; }
+    pendingMove.waiting = true; toast('Connection hiccup, sending your move again…'); reconnectNow(); // the move is sent again as soon as we're back (see resendMove)
+  }, 3000);
+  else { pendingMove.waiting = true; reconnectNow(); }
 };
+// After (re)connecting, finish a move that never reached the server, if it's still our turn for it.
+function resendMove() {
+  const p = pendingMove; if (!p) return;
+  const g = state && state.game;
+  pendingMove = null;
+  if (!g || g.phase !== p.phase || !g.actors.includes(state.you)) return;
+  setTimeout(() => act(p.action, p.arg, p.tries + 1), 150);
+}
 
 // Play sounds for whatever just happened.
 function sounds(first) {

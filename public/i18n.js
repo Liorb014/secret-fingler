@@ -102,6 +102,7 @@ const I18N = (() => {
     '(Mayor) is choosing who to eliminate': '(ראש העיר) בוחר את מי לחסל',
     // Toasts and errors
     'Reconnecting… try again in a moment.': 'מתחבר מחדש… נסה שוב בעוד רגע.', "That move didn't go through. Reconnecting… try again in a moment.": 'המהלך לא עבר. מתחבר מחדש… נסה שוב בעוד רגע.',
+    'Connection hiccup, sending your move again…': 'תקלה בחיבור, שולח שוב את המהלך שלך…', "That move didn't go through. Please try again.": 'המהלך לא עבר. נסה שוב.',
     'Link copied': 'הקישור הועתק', 'Room link copied': 'הקישור לחדר הועתק', 'Reconnecting voice…': 'מחבר מחדש את הקול…',
     'Microphone blocked. Allow mic access to use voice.': 'המיקרופון חסום. אפשר גישה למיקרופון כדי להשתמש בקול.',
     'Microphone stopped. Tap 🔄 to reconnect voice.': 'המיקרופון נעצר. הקש 🔄 כדי לחבר מחדש.',
