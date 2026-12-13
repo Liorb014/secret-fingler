@@ -260,11 +260,16 @@ function actionPanel(g, me) {
     case 'nominate':
       if (isMayor) pick = { action: 'nominate', ids: g.eligible };
       return '';
-    case 'vote':
-      return `<div class="panel action"><h2>Vote: ${esc(mayor.name)} as Mayor, ${esc(deputy.name)} as Deputy</h2>
-        ${g.myVote !== undefined ? `<p>You voted <b>${g.myVote ? 'Ya!' : 'Nein!'}</b>. You can change it until everyone votes.</p>` : ''}
-        <div class="row"><button data-vote="1" class="${g.myVote === true ? 'chosen' : ''}">👍 Ya!</button><button data-vote="0" class="secondary ${g.myVote === false ? 'chosen' : ''}">👎 Nein!</button></div>
-        <p class="muted">${g.players.filter(p => p.voted).length}/${g.players.filter(p => p.alive).length} voted</p></div>`;
+    case 'vote': {
+      const alive = g.players.filter(p => p.alive), done = alive.filter(p => p.voted).length;
+      return `<div class="panel action ballot">
+        <div class="ballot-title">🗳️ Vote on the new government</div>
+        <div class="gov"><span class="gchip mayor">🎩 <small>Mayor</small> ${esc(mayor.name)}</span><span class="gplus">+</span><span class="gchip deputy">📜 <small>Deputy</small> ${esc(deputy.name)}</span></div>
+        <div class="vbtns"><button data-vote="1" class="vb ya ${g.myVote === true ? 'chosen' : ''}"><span>👍</span>Ya!</button><button data-vote="0" class="vb nein ${g.myVote === false ? 'chosen' : ''}"><span>👎</span>Nein!</button></div>
+        ${g.myVote !== undefined ? `<p class="myvote">You voted <b>${g.myVote ? 'Ya!' : 'Nein!'}</b>. You can change it until everyone votes.</p>` : ''}
+        <div class="vmeter"><div class="vcount"><b>${done}</b><span>/ ${alive.length}</span> voted</div>
+          <div class="vsegs">${alive.map((p, k) => `<i class="${k < done ? 'on' : ''}"></i>`).join('')}</div></div></div>`;
+    }
     case 'mayorDiscard':
       if (isMayor) return `<div class="panel action"><h2>Tap a decree to discard it</h2>${cards(g.hand, 'discard')}<p class="muted">The other two go to ${esc(deputy.name)}.</p></div>`;
       return '';
