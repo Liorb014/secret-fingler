@@ -456,3 +456,6 @@ button.danger { background: #b8352b; color: #fff; }
 .table-wrap::before { content: ''; position: absolute; left: 0; right: 0; top: 6%; bottom: 6%; border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(120,30,40,.35), rgba(80,20,30,.18) 55%, transparent 72%); pointer-events: none; }
 .seat.office .avatar .chair { width: 135%; height: 135%; }
+/* Keep the board's bottom row (failed votes, deck, discard) clear of the table rim */
+@media (min-width: 601px) { .board { width: 56%; margin-top: -2%; } .board .tracker { padding: 0 4%; } }
+@media (max-width: 600px) { .board .tracker { padding: 0 6%; } }
