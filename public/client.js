@@ -320,7 +320,7 @@ function seatHtml(p, g, me, angle) {
   const pic = avatars[p.id];
   return `<div class="seat ${office} ${p.id === me.id ? 'me' : ''} ${p.alive ? '' : 'dead'} ${pickable ? 'pickable' : ''} ${acting ? 'acting' : ''}"
       style="left:${x}%;top:${y}%" data-seat="${p.id}" ${pickable ? `data-pick="${p.id}"` : ''}>
-    <div class="avatar pfp ${showRole ? 'r-' + p.role : ''}" ${pic ? avatarStyle(p.id) : ''}>${!p.alive ? '<span class="skull">💀</span>' : pic ? '' : esc(p.name[0].toUpperCase())}
+    <div class="avatar pfp ${showRole ? 'r-' + p.role : ''}" ${pic ? avatarStyle(p.id) : ''}><span class="chair" style="--a:${(angle * 180 / Math.PI + 90).toFixed(1)}deg"></span>${!p.alive ? '<span class="skull">💀</span>' : pic ? '' : esc(p.name[0].toUpperCase())}
       ${g.phase === 'vote' && p.alive ? `<span class="vbubble ${p.voted ? 'done' : ''}">${p.voted ? '✔' : '…'}</span>` : ''}
       ${lv ? `<span class="vbubble ${lv}">${lv === 'aye' ? '👍' : '👎'}</span>` : ''}
       ${state.voice.includes(p.id) ? `<span class="mic">${p.id !== me.id && Voice.volOf(p.id) === 0 ? '🔇' : '🎙️'}</span>` : ''}
