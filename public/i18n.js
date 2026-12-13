@@ -23,7 +23,7 @@ const I18N = (() => {
 
   const D = Object.assign({
     // Home page: roles and how to play
-    'Roles': 'תפקידים', 'Loyalists': 'נאמנים', 'Pacifists': 'פציפיסטים', 'The majority': 'הרוב', "The Fingler's helpers": 'העוזרים של הפינגלר',
+    '📖 How to play': '📖 איך משחקים', 'Roles': 'תפקידים', 'Loyalists': 'נאמנים', 'Pacifists': 'פציפיסטים', 'The majority': 'הרוב', "The Fingler's helpers": 'העוזרים של הפינגלר',
     'Secret leader of the Pacifists': 'המנהיג הסודי של הפציפיסטים',
     "Pass 5 Loyal decrees, or find and eliminate the Fingler. You don't know who anyone is.": 'העבירו 5 צווי נאמנות, או מצאו וחסלו את הפינגלר. אתם לא יודעים מי זה מי.',
     'Pass 6 Plot decrees, or get the Fingler elected Deputy after 3 Plot decrees. Lie, blame others and protect the Fingler.': 'העבירו 6 צווי מזימה, או גרמו לפינגלר להיבחר לסגן אחרי 3 צווי מזימה. שקרו, האשימו אחרים והגנו על הפינגלר.',

@@ -560,3 +560,6 @@ button.icon.lang { font-weight: 800; font-size: .95rem; min-width: 40px; border:
 .rsteps li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); }
 .rsteps li b { flex: 0 0 104px; color: var(--gold); }
 .rsteps li span { font-size: .9rem; line-height: 1.4; }
+.modal-body.help { max-width: 680px; }
+.modal-body.help .rules { margin: 0 !important; padding: 0; background: none; box-shadow: none; border: 0; }
+.modal-body.help .rroles { grid-template-columns: 1fr; }

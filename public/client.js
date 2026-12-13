@@ -447,6 +447,12 @@ app.addEventListener('click', (e) => {
 
 // Settings menu (⚙️): sound, looks, volumes, room link, leave.
 function closeMenu() { document.getElementById('menuModal')?.remove(); }
+function openHelp() {
+  const m = document.createElement('div'); m.id = 'helpModal'; m.className = 'modal';
+  m.innerHTML = `<div class="panel modal-body help"><div class="chathead"><h2>📖 How to play</h2><button class="icon" data-close title="Close">✕</button></div>${rulesHtml()}</div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); };
+}
 function openMenu() {
   closeMenu();
   const inRoom = !!(state && state.code), g = state && state.game, inGame = g && g.phase !== 'over';
@@ -456,6 +462,7 @@ function openMenu() {
     <div class="menurow"><span>🎵 Music</span><button class="seg1 ${Sound.prefs.music ? 'on' : ''}" id="sMusic">${Sound.prefs.music ? 'On' : 'Off'}</button></div>
     <div class="menurow"><span>🔊 Sound effects</span><button class="seg1 ${Sound.prefs.sfx ? 'on' : ''}" id="sSfx">${Sound.prefs.sfx ? 'On' : 'Off'}</button></div>
     <div class="menurow"><span>🔉 Game volume</span><input type="range" id="sVol" min="0" max="1" step="0.05" value="${Sound.prefs.volume}"></div>
+    <button class="secondary menubtn" id="mHelp">📖 How to play</button>
     <button class="secondary menubtn" id="mLook">🎨 Profile picture & looks</button>
     ${inRoom ? `<button class="secondary menubtn" id="mVol">🎚️ Player volumes</button>
     <button class="secondary menubtn" id="mLink">🔗 Copy room link</button>
@@ -468,6 +475,7 @@ function openMenu() {
   m.querySelector('#sSfx').onclick = () => { Sound.set('sfx', !Sound.prefs.sfx); openMenu(); };
   m.querySelector('#sVol').oninput = e => Sound.set('volume', Number(e.target.value));
   m.querySelector('#mLook').onclick = () => { closeMenu(); Social.openLook(); };
+  m.querySelector('#mHelp').onclick = () => { closeMenu(); openHelp(); };
   if (!inRoom) return;
   m.querySelector('#mVol').onclick = () => { closeMenu(); Voice.openMixer(); };
   m.querySelector('#mLink').onclick = () => { navigator.clipboard?.writeText(location.origin + '/?room=' + state.code); toast('Room link copied'); };
