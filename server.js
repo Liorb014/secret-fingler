@@ -12,7 +12,7 @@ const rooms = new Map(); // code -> {code, hostId, players:[{id,name,token}], ga
 
 const server = http.createServer((req, res) => {
   const pathname = req.url.split('?')[0];
-  if (pathname === '/api/stats' && req.method === 'GET') return sendStats(res);
+  if (pathname === '/api/stats' && (req.method === 'GET' || req.method === 'OPTIONS')) return sendStats(req, res);
   const file = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const full = path.join(__dirname, 'public', path.normalize(file));
   if (!full.startsWith(path.join(__dirname, 'public'))) return res.writeHead(403).end();
@@ -304,7 +304,8 @@ wss.on('connection', (ws) => {
 // Whenever the numbers change (looked at every 10 seconds), the log (Render's Logs) gets a line like
 // "[stats] rooms=2 players=9": the people connected right now and the rooms they are in.
 // Bots don't count, and the line never names a room or a player.
-// The same numbers are at /api/stats, for the owner's activity page (OilToFly's /live/), which any page may read.
+// The same numbers are at /api/stats, for the owner's activity page (OilToFly's /live/), and only for the owner:
+// the request must carry 'Authorization: Bearer <key>' with the key in STATS_KEY. Without STATS_KEY set, it's off (404).
 const startedAt = Date.now();
 let lastStats = 'rooms=0 players=0';
 let lastPlayerAt = null; // when someone was last seen connected; null since the server started
@@ -314,9 +315,27 @@ function stats() {
   if (players) lastPlayerAt = Date.now();
   return { rooms: open, players };
 }
-function sendStats(res) {
+// Lets the activity page, served from another address, ask with its key.
+const STATS_CORS = {
+  'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET',
+  'Access-Control-Allow-Headers': 'Authorization', 'Access-Control-Max-Age': '600',
+};
+function statsKeyCheck(authorization, key = (process.env.STATS_KEY || '').trim()) {
+  if (!key) return 'off';
+  const given = /^bearer /i.test(authorization || '') ? authorization.slice(7).trim() : '';
+  const digest = (v) => crypto.createHash('sha256').update(v).digest();
+  return crypto.timingSafeEqual(digest(given), digest(key)) ? 'ok' : 'wrong';
+}
+function sendStats(req, res) {
+  const check = statsKeyCheck(req.headers.authorization);
+  if (check === 'off') return res.writeHead(404, { ...STATS_CORS, 'Cache-Control': 'no-store' }).end('Not found');
+  if (req.method === 'OPTIONS') return res.writeHead(204, STATS_CORS).end();
+  if (check === 'wrong') {
+    return res.writeHead(401, { ...STATS_CORS, 'WWW-Authenticate': 'Bearer', 'Cache-Control': 'no-store', 'Content-Type': 'text/plain' })
+      .end('Wrong key');
+  }
   const { rooms: open, players } = stats();
-  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  res.writeHead(200, { ...STATS_CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify({
     game: 'Secret Fingler', rooms: open, players,
     lastPlayerAt: lastPlayerAt && new Date(lastPlayerAt).toISOString(), startedAt: new Date(startedAt).toISOString(),
