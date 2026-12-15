@@ -1,10 +1,10 @@
 // Secret Fingler rules engine. Pure logic, no networking.
-// Teams: "loyal" (Loyalists) vs "plot" (Pacifists + the Fingler, their hidden leader).
+// Teams: "loyal" (Loyalists) vs "plot" (Fascists + the Fingler, their hidden leader).
 // Offices: Mayor (proposes) and Deputy (enacts).
 
 const MIN_PLAYERS = 5, MAX_PLAYERS = 20;
 // Loyalists are always a bare majority: 5->3, 6->4, 7->4, 8->5, ... 12->7.
-// Everyone else is on the Fingler's side: the Fingler plus Pacifists (the Fingler's helpers).
+// Everyone else is on the Fingler's side: the Fingler plus Fascists (the Fingler's helpers).
 const loyalCount = (n) => Math.floor(n / 2) + 1;
 
 const DEFAULT_SETTINGS = {
@@ -155,7 +155,7 @@ class Game {
   end(team, reason) {
     this.winner = team; this.winReason = reason; this.phase = 'over';
     this.emit('over', { winner: team });
-    this.addLog('over', `**${team === 'loyal' ? 'Loyalists' : 'Pacifists'} win!** ${reason}`);
+    this.addLog('over', `**${team === 'loyal' ? 'Loyalists' : 'Fascists'} win!** ${reason}`);
   }
 
   // Returns error string or null.
@@ -283,7 +283,7 @@ class Game {
         this.addLog('execute', `**${me.name}** eliminated **${tp.name}**`);
         const showLoyal = this.settings.anthem || this.settings.revealOnElimination;
         this.emit('execute', { target: tp.id, loyal: showLoyal && tp.role !== 'fingler' ? tp.role === 'loyal' : null });
-        if (this.settings.revealOnElimination && tp.role !== 'fingler') this.addLog('info', `**${tp.name}** was a ${tp.role === 'loyal' ? 'Loyalist' : 'Pacifist'}`);
+        if (this.settings.revealOnElimination && tp.role !== 'fingler') this.addLog('info', `**${tp.name}** was a ${tp.role === 'loyal' ? 'Loyalist' : 'Fascist'}`);
         if (tp.role === 'fingler') return this.end('loyal', 'The Fingler was eliminated.'), null;
         this.nextMayor();
         return null;
