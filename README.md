@@ -41,3 +41,5 @@ Voice uses direct browser-to-browser audio (WebRTC) with public STUN servers. It
 `render.yaml` also creates a free Render Key Value instance and passes its address to the game as `REDIS_URL`.
 Every room (players, game, chat, settings) is saved there, so when a new version deploys, players are reconnected to the same room and game.
 Without `REDIS_URL` the game still works, but a restart closes all rooms.
+
+**How many are playing:** whenever the number changes (looked at every 10 seconds), the server writes a line like `[stats] rooms=2 players=9` to its log (Render's **Logs**): the people connected right now and the rooms they are in. Bots don't count, and the line never names a room or a player.

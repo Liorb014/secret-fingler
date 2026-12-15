@@ -299,6 +299,18 @@ wss.on('connection', (ws) => {
   });
 });
 
+// ---- How many are playing ----
+// Whenever the numbers change (looked at every 10 seconds), the log (Render's Logs) gets a line like
+// "[stats] rooms=2 players=9": the people connected right now and the rooms they are in.
+// Bots don't count, and the line never names a room or a player.
+let lastStats = 'rooms=0 players=0';
+setInterval(() => {
+  let open = 0, players = 0;
+  for (const r of rooms.values()) { if (r.sockets.size) open++; players += r.sockets.size; }
+  const now = `rooms=${open} players=${players}`;
+  if (now !== lastStats) { lastStats = now; console.log(`[stats] ${now}`); }
+}, Number(process.env.STATS_EVERY_MS) || 10000).unref();
+
 // Render stops the old server when a new version deploys: warn everyone so they know why the room closed.
 process.on('SIGTERM', async () => {
   await Promise.all([...rooms.values()].map(saveNow)); // save everything first so the new server can pick it up
