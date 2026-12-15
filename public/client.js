@@ -221,7 +221,7 @@ function renderLobby() {
       <h2>Lobby (${n}/${state.maxPlayers})</h2>
       ${isHost ? `<div class="row" style="align-items:center;margin-bottom:8px"><span class="muted" style="flex:2">Max players</span>
         <button class="secondary" data-max="-1">−</button><b style="text-align:center">${state.maxPlayers}</b><button class="secondary" data-max="1">+</button></div>` : ''}
-      ${n >= 5 ? `<p class="muted">${n} players: ${loyal} Loyalists, ${n - loyal - 1} Fascist(s) and the Fingler.</p>` : ''}
+      ${n >= 5 ? `<p class="muted">${n} players: ${loyal} Loyalists, ${n - loyal - 1} ${n - loyal - 1 === 1 ? 'Fascist' : 'Fascists'} and the Fingler.</p>` : ''}
       <p class="muted">Share this link: <br><b style="word-break:break-all">${esc(link)}</b></p>
       <div class="row"><button class="secondary" id="copy">Copy link</button><button class="secondary" data-open-look>👤 Profile picture & looks</button></div>
       <div class="players" style="margin:12px 0">${state.lobby.map(p => `
