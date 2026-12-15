@@ -82,7 +82,7 @@ function decide(g, botId, level) {
       const h = g.hand;
       const want = K.evil ? 'L' : 'P'; // discard what helps the other side
       if (easy) return ['discard', Math.floor(Math.random() * h.length)];
-      // Smart Pacifists sometimes pass a Loyal decree early to look innocent.
+      // Smart Fascists sometimes pass a Loyal decree early to look innocent.
       if (K.evil && smart && g.plotDecrees < 2 && h.filter(c => c === 'L').length === 1 && chance(0.35)) return ['discard', h.indexOf('P')];
       const i = h.indexOf(want);
       return ['discard', i >= 0 && !chance(mistake) ? i : 0];

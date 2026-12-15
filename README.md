@@ -1,6 +1,6 @@
 # Secret Fingler
 
-An online hidden-role party game for 5 to 12 players (the host can raise the limit up to 20). Loyalists try to pass Loyal decrees; the Pacifists and their secret leader, the Fingler, try to seize power. Play in the browser on phones or computers, with built-in group voice chat.
+An online hidden-role party game for 5 to 12 players (the host can raise the limit up to 20). Loyalists try to pass Loyal decrees; the Fascists and their secret leader, the Fingler, try to seize power. Play in the browser on phones or computers, with built-in group voice chat.
 
 ## Run it
 
@@ -13,18 +13,18 @@ Open http://localhost:3000, create a room, and share the link or 4-letter code. 
 
 ## How to play
 
-- **Roles:** Loyalists (always a bare majority), Pacifists (the Fingler's helpers), and one Fingler. Pacifists know each other and the Fingler. The Fingler only knows the Pacifists in 5 to 6 player games.
+- **Roles:** Loyalists (always a bare majority), Fascists (the Fingler's helpers), and one Fingler. Fascists know each other and the Fingler. The Fingler only knows the Fascists in 5 to 6 player games.
 
   | Players | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | n |
   |---|---|---|---|---|---|---|---|---|---|
   | Loyalists | 3 | 4 | 4 | 5 | 5 | 6 | 6 | 7 | n/2+1 (rounded down) |
-  | Pacifists | 1 | 1 | 2 | 2 | 3 | 3 | 4 | 4 | the rest minus the Fingler |
+  | Fascists | 1 | 1 | 2 | 2 | 3 | 3 | 4 | 4 | the rest minus the Fingler |
 - **Each round:** the Mayor nominates a Deputy and everyone votes Ya! or Nein!. If it passes, the Mayor draws 3 decrees, discards 1, and the Deputy enacts 1 of the remaining 2.
 - **Failed votes:** three failed votes in a row enact the top decree automatically.
 - **Term limits:** the last elected Deputy (and the last Mayor, with more than 5 players alive) can't be nominated as Deputy.
 - **Powers:** some Plot decrees give the Mayor a power: peek at the next 3 decrees, investigate a player's team, call a special election, or eliminate a player.
 - **Veto:** after 5 Plot decrees, the Deputy can ask to veto both decrees if the Mayor agrees.
-- **Winning:** Loyalists win with 5 Loyal decrees or by eliminating the Fingler. Pacifists win with 6 Plot decrees or by getting the Fingler elected Deputy after 3 Plot decrees.
+- **Winning:** Loyalists win with 5 Loyal decrees or by eliminating the Fingler. Fascists win with 6 Plot decrees or by getting the Fingler elected Deputy after 3 Plot decrees.
 
 ## Voice chat
 

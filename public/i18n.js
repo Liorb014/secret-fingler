@@ -3,7 +3,7 @@
 const I18N = (() => {
   let lang = localStorage.getItem('fingler-lang') || 'en';
 
-  const ROLE = { 'Loyalist': 'נאמן', 'Pacifist': 'פציפיסט', 'The Fingler': 'הפינגלר', 'Fingler': 'הפינגלר' };
+  const ROLE = { 'Loyalist': 'נאמן', 'Fascist': 'פשיסט', 'The Fingler': 'הפינגלר', 'Fingler': 'הפינגלר' };
   const POWERS = { 'Peek at the next 3 decrees': 'הצצה ב-3 הצווים הבאים', 'Investigate a player': 'חקירת שחקן',
     'Call a special election': 'בחירות מיוחדות', 'Eliminate a player': 'חיסול שחקן' };
   const TURN = {
@@ -23,11 +23,11 @@ const I18N = (() => {
 
   const D = Object.assign({
     // Home page: roles and how to play
-    '📖 How to play': '📖 איך משחקים', 'Roles': 'תפקידים', 'Loyalists': 'נאמנים', 'Pacifists': 'פציפיסטים', 'The majority': 'הרוב', "The Fingler's helpers": 'העוזרים של הפינגלר',
-    'Secret leader of the Pacifists': 'המנהיג הסודי של הפציפיסטים',
+    '📖 How to play': '📖 איך משחקים', 'Roles': 'תפקידים', 'Loyalists': 'נאמנים', 'Fascists': 'פשיסטים', 'The majority': 'הרוב', "The Fingler's helpers": 'העוזרים של הפינגלר',
+    'Secret leader of the Fascists': 'המנהיג הסודי של הפשיסטים',
     "Pass 5 Loyal decrees, or find and eliminate the Fingler. You don't know who anyone is.": 'העבירו 5 צווי נאמנות, או מצאו וחסלו את הפינגלר. אתם לא יודעים מי זה מי.',
     'Pass 6 Plot decrees, or get the Fingler elected Deputy after 3 Plot decrees. Lie, blame others and protect the Fingler.': 'העבירו 6 צווי מזימה, או גרמו לפינגלר להיבחר לסגן אחרי 3 צווי מזימה. שקרו, האשימו אחרים והגנו על הפינגלר.',
-    'Look trustworthy and get elected Deputy once 3 Plot decrees are on the board. If you are eliminated, the Pacifists lose.': 'תיראה אמין ותיבחר לסגן כשיש 3 צווי מזימה על הלוח. אם תחוסל, הפציפיסטים מפסידים.',
+    'Look trustworthy and get elected Deputy once 3 Plot decrees are on the board. If you are eliminated, the Fascists lose.': 'תיראה אמין ותיבחר לסגן כשיש 3 צווי מזימה על הלוח. אם תחוסל, הפשיסטים מפסידים.',
     'Each round': 'בכל סיבוב', '🎩 Mayor': '🎩 ראש העיר', '🗳️ Vote': '🗳️ הצבעה', '📜 Decrees': '📜 צווים', '⚡ Powers': '⚡ כוחות',
     'The Mayor nominates a Deputy. The Mayor job moves to the next player every round.': 'ראש העיר ממנה סגן. תפקיד ראש העיר עובר לשחקן הבא בכל סיבוב.',
     'Everyone votes Ya! or Nein! on the pair. If the vote fails 3 times in a row, the top decree is enacted automatically.': 'כולם מצביעים בעד או נגד על הזוג. אם ההצבעה נכשלת 3 פעמים ברצף, הצו העליון עובר אוטומטית.',
@@ -45,8 +45,8 @@ const I18N = (() => {
     'Turn timer': 'טיימר תור', 'Random move if someone takes too long. Slide to the left for off.': 'מהלך אקראי אם מישהו מתעכב. החלק שמאלה כדי לכבות.',
     'Chaos after failed votes': 'כאוס אחרי הצבעות כושלות', 'Top decree is enacted automatically.': 'הצו העליון עובר אוטומטית.',
     'Veto power': 'כוח וטו', 'Unlocks after 5 Plot decrees.': 'נפתח אחרי 5 צווי מזימה.', 'On': 'פועל', 'Off': 'כבוי',
-    'Pacifists know': 'הפציפיסטים יודעים', 'Each other + Fingler': 'אחד את השני + הפינגלר', 'Only the Fingler': 'רק את הפינגלר', 'Nobody': 'אף אחד',
-    'Who the Pacifists see at the start.': 'את מי הפציפיסטים רואים בהתחלה.', 'Fingler knows the Pacifists': 'הפינגלר מכיר את הפציפיסטים',
+    'Fascists know': 'הפשיסטים יודעים', 'Each other + Fingler': 'אחד את השני + הפינגלר', 'Only the Fingler': 'רק את הפינגלר', 'Nobody': 'אף אחד',
+    'Who the Fascists see at the start.': 'את מי הפשיסטים רואים בהתחלה.', 'Fingler knows the Fascists': 'הפינגלר מכיר את הפשיסטים',
     'Small games': 'משחקים קטנים', 'Always': 'תמיד', 'Never': 'אף פעם', 'Small games = 5 or 6 players.': 'משחקים קטנים = 5 או 6 שחקנים.',
     'Votes': 'הצבעות', 'Show names': 'הצג שמות', 'Anonymous': 'אנונימי', 'Reveal role when eliminated': 'חשיפת תפקיד בחיסול', 'No': 'לא', 'Yes': 'כן',
     'Anthem when a Loyalist is eliminated': 'המנון כשנאמן מחוסל', 'Playing it tells everyone the player was a Loyalist.': 'ההמנון מגלה לכולם שהשחקן היה נאמן.',
@@ -74,22 +74,22 @@ const I18N = (() => {
     'TI:Peek': 'הצצה', 'TI:Investigate': 'חקירה', 'TI:Special election': 'בחירות מיוחדות', 'TI:Eliminate': 'חיסול',
     'Mayor': 'ראש העיר', 'Deputy': 'סגן', '🎩 Mayor': '🎩 ראש העיר', '📜 Deputy': '📜 סגן', 'Term-limited': 'מוגבל קדנציה',
     '🂠 Your secret role': '🂠 התפקיד הסודי שלך', 'Tap to reveal your role and your allies (keep your screen private)': 'הקש כדי לחשוף את התפקיד ובני הברית שלך (שמור על המסך פרטי)',
-    'Tap to hide': 'הקש להסתרה', 'Team Loyalists': 'צוות הנאמנים', "Team Pacifists (the Fingler's side)": 'צוות הפציפיסטים (הצד של הפינגלר)',
+    'Tap to hide': 'הקש להסתרה', 'Team Loyalists': 'צוות הנאמנים', "Team Fascists (the Fingler's side)": 'צוות הפשיסטים (הצד של הפינגלר)',
     'Pass Loyal decrees and stop the Fingler.': 'העבירו צווי נאמנות ועצרו את הפינגלר.', "You don't know who is on your side.": 'אתה לא יודע מי בצד שלך.',
-    'Loyalist': 'נאמן', 'Pacifist': 'פציפיסט', 'The Fingler': 'הפינגלר', 'Fingler': 'פינגלר',
+    'Loyalist': 'נאמן', 'Fascist': 'פשיסט', 'The Fingler': 'הפינגלר', 'Fingler': 'פינגלר',
     '🗳️ Vote on the new government': '🗳️ הצבעה על הממשלה החדשה', 'Ya!': 'Ya!', 'Nein!': 'Nein!', 'You voted': 'הצבעת',
     '. You can change it until everyone votes.': '. אפשר לשנות עד שכולם מצביעים.', 'voted': 'הצביעו',
     'Tap a decree to discard it': 'הקש על צו כדי לזרוק אותו', 'Tap a decree to enact it': 'הקש על צו כדי להעביר אותו',
     'LOYAL': 'נאמנות', 'PLOT': 'מזימה', 'Ask to veto both': 'בקש וטו על שניהם', 'Agree (discard both)': 'הסכם (זרוק את שניהם)', 'Refuse': 'סרב',
     'Next 3 decrees (top first)': '3 הצווים הבאים (העליון ראשון)', 'Done': 'סיום', 'Only you see this. Share it (or lie) as you like.': 'רק אתה רואה את זה. שתף (או שקר) כרצונך.',
     '💀 You were eliminated': '💀 חוסלת', "You can watch and listen, but don't reveal anything!": 'אפשר לצפות ולהקשיב, אבל אל תגלה כלום!',
-    '🕊️ Loyalists win!': '🕊️ הנאמנים ניצחו!', '🗡️ Pacifists win!': '🗡️ הפציפיסטים ניצחו!', 'Loyalists win!': 'הנאמנים ניצחו!', 'Pacifists win!': 'הפציפיסטים ניצחו!',
+    '🕊️ Loyalists win!': '🕊️ הנאמנים ניצחו!', '🗡️ Fascists win!': '🗡️ הפשיסטים ניצחו!', 'Loyalists win!': 'הנאמנים ניצחו!', 'Fascists win!': 'הפשיסטים ניצחו!',
     'Play again (same room)': 'שחק שוב (אותו חדר)', 'The host can start a new game.': 'המארח יכול להתחיל משחק חדש.',
     '☭ A Loyalist has fallen!': '☭ נאמן נפל!', 'Lior (you)': null,
     // History fragments (names are in separate bold parts)
     'is Mayor': 'ראש העיר', 'nominated': 'מינה את', 'as Deputy': 'לסגן', 'enacted a': 'העביר צו', 'decree': '', 'Loyal': 'נאמנות', 'Plot': 'מזימה',
     'investigated': 'חקר את', 'eliminated': 'חיסל את', 'called a special election and picked': 'קרא לבחירות מיוחדות ובחר ב',
-    'is confirmed NOT the Fingler': 'מאושר שהוא לא הפינגלר', 'was a Loyalist': 'היה נאמן', 'was a Pacifist': 'היה פציפיסט',
+    'is confirmed NOT the Fingler': 'מאושר שהוא לא הפינגלר', 'was a Loyalist': 'היה נאמן', 'was a Fascist': 'היה פשיסט',
     '(Deputy) asked to veto both decrees': '(סגן) ביקש וטו על שני הצווים', '(Mayor) agreed. Both decrees were thrown away': '(ראש העיר) הסכים. שני הצווים נזרקו',
     '(Mayor) refused the veto': '(ראש העיר) סירב לווטו', 'The decree pile was reshuffled.': 'ערימת הצווים עורבבה מחדש.',
     'Time ran out, so a random move was made': 'הזמן נגמר, אז בוצע מהלך אקראי',
@@ -122,7 +122,7 @@ const I18N = (() => {
   const R = [
     [/^Round (\d+)$/, 'סיבוב $1'],
     [/^Lobby \((\d+)\/(\d+)\)$/, 'לובי ($1/$2)'],
-    [/^(\d+) players: (\d+) Loyalists, (\d+) Pacifist\(s\) and the Fingler\.$/, '$1 שחקנים: $2 נאמנים, $3 פציפיסטים והפינגלר.'],
+    [/^(\d+) players: (\d+) Loyalists, (\d+) Fascist\(s\) and the Fingler\.$/, '$1 שחקנים: $2 נאמנים, $3 פשיסטים והפינגלר.'],
     [/^Need (\d+) more player\(s\)\.$/, 'צריך עוד $1 שחקנים.'],
     [/^(\d+):(\d\d) min$/, '$1:$2 דק׳'], [/^(\d+) sec$/, '$1 שנ׳'],
     [/^⏱ (\d+)s$/, '⏱ $1 שנ׳'],
@@ -136,8 +136,8 @@ const I18N = (() => {
     [/^The other two go to (.+)\.$/, 'השניים האחרים עוברים ל$1.'],
     [/^(.+) wants to veto$/, '$1 רוצה וטו'],
     [/^(.+) is on team 🕊️ Loyalists$/, '$1 בצוות 🕊️ הנאמנים'],
-    [/^(.+) is on team 🗡️ Pacifists \(Fingler's side\)$/, '$1 בצוות 🗡️ הפציפיסטים (הצד של הפינגלר)'],
-    [/^Your side: (.+)$/, (m, s) => 'הצד שלך: ' + s.replace(/\((Pacifist|The Fingler)\)/g, (x, r) => `(${ROLE[r]})`)],
+    [/^(.+) is on team 🗡️ Fascists \(Fingler's side\)$/, '$1 בצוות 🗡️ הפשיסטים (הצד של הפינגלר)'],
+    [/^Your side: (.+)$/, (m, s) => 'הצד שלך: ' + s.replace(/\((Fascist|The Fingler)\)/g, (x, r) => `(${ROLE[r]})`)],
     [/^Room is full \((\d+) players\)\. The host can raise the limit\.$/, 'החדר מלא ($1 שחקנים). המארח יכול להגדיל את המגבלה.'],
     [/^Need at least (\d+) players\.$/, 'צריך לפחות $1 שחקנים.'],
     [/^(.+) left the game\. A bot took over their seat\.$/, '$1 עזב את המשחק. בוט תפס את מקומו.'],

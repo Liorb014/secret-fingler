@@ -4,7 +4,7 @@ const roomInfo = document.getElementById('roomInfo');
 var state = null; let notice = ''; let botLevel = localStorage.getItem('fingler-botlevel') || 'normal'; const avatars = {}; let ws, roleShown = false, lastSeq = -1, lastActor = false, prevVoted = null;
 const saved = () => JSON.parse(localStorage.getItem('fingler') || 'null');
 
-const ROLE = { loyal: 'Loyalist', pacifist: 'Pacifist', fingler: 'The Fingler' };
+const ROLE = { loyal: 'Loyalist', pacifist: 'Fascist', fingler: 'The Fingler' };
 const POWER = { peek: 'Peek', investigate: 'Investigate', special: 'Special election', execute: 'Eliminate' };
 const POWER_ICON = { peek: '👁️', investigate: '🔍', special: '🗳️', execute: '💀' };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -126,8 +126,8 @@ function rulesHtml() {
     <h2>Roles</h2>
     <div class="rroles">
       ${role('loyal', '🕊️', 'Loyalists', 'The majority', 'Pass 5 Loyal decrees, or find and eliminate the Fingler. You don\'t know who anyone is.')}
-      ${role('plot', '🗡️', 'Pacifists', "The Fingler's helpers", 'Pass 6 Plot decrees, or get the Fingler elected Deputy after 3 Plot decrees. Lie, blame others and protect the Fingler.')}
-      ${role('fingler', '☝️', 'The Fingler', 'Secret leader of the Pacifists', 'Look trustworthy and get elected Deputy once 3 Plot decrees are on the board. If you are eliminated, the Pacifists lose.')}
+      ${role('plot', '🗡️', 'Fascists', "The Fingler's helpers", 'Pass 6 Plot decrees, or get the Fingler elected Deputy after 3 Plot decrees. Lie, blame others and protect the Fingler.')}
+      ${role('fingler', '☝️', 'The Fingler', 'Secret leader of the Fascists', 'Look trustworthy and get elected Deputy once 3 Plot decrees are on the board. If you are eliminated, the Fascists lose.')}
     </div>
     <h2>Each round</h2>
     <ol class="rsteps">
@@ -196,8 +196,8 @@ function renderHome() {
 const SETTINGS_UI = [
   ['chaosAfter', 'Chaos after failed votes', [[2, '2'], [3, '3'], [4, '4']], 'Top decree is enacted automatically.'],
   ['veto', 'Veto power', [[true, 'On'], [false, 'Off']], 'Unlocks after 5 Plot decrees.'],
-  ['pacifistsKnow', 'Pacifists know', [['all', 'Each other + Fingler'], ['fingler', 'Only the Fingler'], ['none', 'Nobody']], 'Who the Pacifists see at the start.'],
-  ['finglerKnows', 'Fingler knows the Pacifists', [['auto', 'Small games'], ['always', 'Always'], ['never', 'Never']], 'Small games = 5 or 6 players.'],
+  ['pacifistsKnow', 'Fascists know', [['all', 'Each other + Fingler'], ['fingler', 'Only the Fingler'], ['none', 'Nobody']], 'Who the Fascists see at the start.'],
+  ['finglerKnows', 'Fingler knows the Fascists', [['auto', 'Small games'], ['always', 'Always'], ['never', 'Never']], 'Small games = 5 or 6 players.'],
   ['anonymousVotes', 'Votes', [[false, 'Show names'], [true, 'Anonymous']], ''],
   ['revealOnElimination', 'Reveal role when eliminated', [[false, 'No'], [true, 'Yes']], ''],
   ['anthem', 'Anthem when a Loyalist is eliminated', [[true, 'On'], [false, 'Off']], 'Playing it tells everyone the player was a Loyalist.'],
@@ -221,7 +221,7 @@ function renderLobby() {
       <h2>Lobby (${n}/${state.maxPlayers})</h2>
       ${isHost ? `<div class="row" style="align-items:center;margin-bottom:8px"><span class="muted" style="flex:2">Max players</span>
         <button class="secondary" data-max="-1">−</button><b style="text-align:center">${state.maxPlayers}</b><button class="secondary" data-max="1">+</button></div>` : ''}
-      ${n >= 5 ? `<p class="muted">${n} players: ${loyal} Loyalists, ${n - loyal - 1} Pacifist(s) and the Fingler.</p>` : ''}
+      ${n >= 5 ? `<p class="muted">${n} players: ${loyal} Loyalists, ${n - loyal - 1} Fascist(s) and the Fingler.</p>` : ''}
       <p class="muted">Share this link: <br><b style="word-break:break-all">${esc(link)}</b></p>
       <div class="row"><button class="secondary" id="copy">Copy link</button><button class="secondary" data-open-look>👤 Profile picture & looks</button></div>
       <div class="players" style="margin:12px 0">${state.lobby.map(p => `
@@ -289,7 +289,7 @@ function roleCard(me, g) {
     : 'You don\'t know who is on your side.';
   return `<div class="panel role ${roleShown ? me.role : 'hidden'}" id="role">
     ${roleShown ? `<div class="big">${ROLE[me.role]}</div>
-      <div>${me.role === 'loyal' ? 'Team Loyalists' : 'Team Pacifists (the Fingler\'s side)'}</div><div class="small">${allyText}</div>
+      <div>${me.role === 'loyal' ? 'Team Loyalists' : 'Team Fascists (the Fingler\'s side)'}</div><div class="small">${allyText}</div>
       <div class="small">Tap to hide</div>`
     : '<div class="big">🂠 Your secret role</div><div class="small">Tap to reveal your role and your allies (keep your screen private)</div>'}
   </div>`;
@@ -364,7 +364,7 @@ function actionPanel(g, me) {
     case 'investigateResult':
       if (g.investigation) {
         const t = g.players.find(p => p.id === g.investigation.target);
-        return `<div class="panel action"><h2>${esc(t.name)} is on team ${g.investigation.team === 'loyal' ? '🕊️ Loyalists' : '🗡️ Pacifists (Fingler\'s side)'}</h2>
+        return `<div class="panel action"><h2>${esc(t.name)} is on team ${g.investigation.team === 'loyal' ? '🕊️ Loyalists' : '🗡️ Fascists (Fingler\'s side)'}</h2>
           <p class="muted">Only you see this. Share it (or lie) as you like.</p><button data-done>Done</button></div>`;
       }
       return '';
@@ -375,7 +375,7 @@ function actionPanel(g, me) {
       if (isMayor) pick = { action: 'execute', ids: others() };
       return '';
     case 'over':
-      return `<div class="panel"><div class="winner ${g.winner}">${g.winner === 'loyal' ? '🕊️ Loyalists win!' : '🗡️ Pacifists win!'}</div>
+      return `<div class="panel"><div class="winner ${g.winner}">${g.winner === 'loyal' ? '🕊️ Loyalists win!' : '🗡️ Fascists win!'}</div>
         <p style="text-align:center">${esc(g.winReason)}</p>
         ${state.you === state.host ? '<button data-again style="width:100%">Play again (same room)</button>' : '<p class="muted" style="text-align:center">The host can start a new game.</p>'}</div>`;
   }
