@@ -304,16 +304,29 @@ wss.on('connection', (ws) => {
 // Whenever the numbers change (looked at every 10 seconds), the log (Render's Logs) gets a line like
 // "[stats] rooms=2 players=9": the people connected right now and the rooms they are in.
 // Bots don't count, and the line never names a room or a player.
-// The same numbers are at /api/stats, for the owner's activity page (OilToFly's /live/), and only for the owner:
+// The same numbers, plus visitors not in a room yet, are at /api/stats, for the owner's activity page (OilToFly's /live/), and only for the owner:
 // the request must carry 'Authorization: Bearer <key>' with the key in STATS_KEY. Without STATS_KEY set, it's off (404).
 const startedAt = Date.now();
 let lastStats = 'rooms=0 players=0';
 let lastPlayerAt = null; // when someone was last seen connected; null since the server started
 function stats() {
-  let open = 0, players = 0;
-  for (const r of rooms.values()) { if (r.sockets.size) open++; players += r.sockets.size; }
+  let open = 0, players = 0, bots = 0;
+  for (const r of rooms.values()) {
+    if (!r.sockets.size) continue;
+    open++; players += r.sockets.size; bots += r.players.filter((p) => p.bot).length;
+  }
   if (players) lastPlayerAt = Date.now();
-  return { rooms: open, players };
+  return { rooms: open, players, bots };
+}
+// The memory the server uses now and its limit, in MB: the container's own numbers where the host runs one
+// (what Render's Metrics shows), else this process's, with no limit known.
+function memoryNow() {
+  const read = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return null; } };
+  const bytes = (v) => (v && /^\d+$/.test(v) && Number(v) < 2 ** 50 ? Number(v) : null);
+  const used = bytes(read('/sys/fs/cgroup/memory.current') ?? read('/sys/fs/cgroup/memory/memory.usage_in_bytes'));
+  const limit = bytes(read('/sys/fs/cgroup/memory.max') ?? read('/sys/fs/cgroup/memory/memory.limit_in_bytes'));
+  const mb = (b) => Math.round(b / 1048576);
+  return { memoryMb: mb(used ?? process.memoryUsage().rss), memoryLimitMb: limit === null ? null : mb(limit) };
 }
 // Lets the activity page, served from another address, ask with its key.
 const STATS_CORS = {
@@ -334,10 +347,13 @@ function sendStats(req, res) {
     return res.writeHead(401, { ...STATS_CORS, 'WWW-Authenticate': 'Bearer', 'Cache-Control': 'no-store', 'Content-Type': 'text/plain' })
       .end('Wrong key');
   }
-  const { rooms: open, players } = stats();
+  const { rooms: open, players, bots } = stats();
   res.writeHead(200, { ...STATS_CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  // Visitors: the game is open in their browser (every page connects at once) but they aren't in a room yet.
+  let connected = 0;
+  for (const c of wss.clients) if (c.readyState === c.OPEN) connected++;
   res.end(JSON.stringify({
-    game: 'Secret Fingler', rooms: open, players,
+    game: 'Secret Fingler', rooms: open, players, bots, visitors: Math.max(0, connected - players), ...memoryNow(),
     lastPlayerAt: lastPlayerAt && new Date(lastPlayerAt).toISOString(), startedAt: new Date(startedAt).toISOString(),
   }));
 }

@@ -48,20 +48,29 @@ async function start(extra) {
     assert.strictEqual(first.headers.get('access-control-allow-origin'), '*');
     assert.strictEqual(first.headers.get('cache-control'), 'no-store');
     const empty = await first.json();
-    assert.deepStrictEqual({ ...empty, startedAt: typeof empty.startedAt }, {
-      game: 'Secret Fingler', rooms: 0, players: 0, lastPlayerAt: null, startedAt: 'string',
+    assert.ok(empty.memoryMb > 0, 'says how much memory the server uses');
+    assert.deepStrictEqual({ ...empty, startedAt: typeof empty.startedAt, memoryMb: 1, memoryLimitMb: 1 }, {
+      game: 'Secret Fingler', rooms: 0, players: 0, bots: 0, visitors: 0, memoryMb: 1, memoryLimitMb: 1,
+      lastPlayerAt: null, startedAt: 'string',
     });
 
     const ws = new WebSocket(`ws://localhost:${port}`);
+    await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+    const looking = await (await fetch(`${base}/api/stats`, { headers: owner })).json();
+    assert.deepStrictEqual([looking.players, looking.visitors], [0, 1], 'open page, no room yet: a visitor');
     const code = await new Promise((resolve, reject) => {
       ws.on('message', (d) => { const m = JSON.parse(d); if (m.type === 'joined') resolve(m.code); });
-      ws.on('open', () => ws.send(JSON.stringify({ type: 'create', name: 'StatsAnn' })));
+      ws.send(JSON.stringify({ type: 'create', name: 'StatsAnn' }));
       ws.on('error', reject);
     });
+    ws.send(JSON.stringify({ type: 'addBot', level: 'easy' }));
+    await wait(200);
     const text = await (await fetch(`${base}/api/stats`, { headers: { Authorization: `bearer ${KEY}` } })).text();
     const now = JSON.parse(text);
     assert.strictEqual(now.rooms, 1);
     assert.strictEqual(now.players, 1);
+    assert.strictEqual(now.visitors, 0, 'in a room: a player, not a visitor');
+    assert.strictEqual(now.bots, 1, 'the bot in the room');
     assert.ok(Date.now() - Date.parse(now.lastPlayerAt) < 5000);
     assert.ok(!text.includes(code) && !text.includes('StatsAnn'), 'no room code or name');
 
@@ -69,6 +78,7 @@ async function start(extra) {
     await wait(300);
     const after = await (await fetch(`${base}/api/stats`, { headers: owner })).json();
     assert.strictEqual(after.players, 0);
+    assert.strictEqual(after.visitors, 0);
     assert.ok(after.lastPlayerAt >= now.lastPlayerAt, 'still says when someone last played');
     assert.strictEqual((await fetch(`${base}/api/stats`, { method: 'POST', headers: owner })).status, 404);
     console.log('stats OK');
