@@ -43,3 +43,5 @@ Every room (players, game, chat, settings) is saved there, so when a new version
 Without `REDIS_URL` the game still works, but a restart closes all rooms.
 
 **How many are playing:** whenever the number changes (looked at every 10 seconds), the server writes a line like `[stats] rooms=2 players=9` to its log (Render's **Logs**): the people connected right now and the rooms they are in. Bots don't count, and the line never names a room or a player.
+
+The same numbers are at `/api/stats` on the site (`{"rooms":2,"players":9,"lastPlayerAt":…,"startedAt":…}`), which any page may read: OilToFly's activity page (`/live/` there) shows them. They are counts only, never a room code or a name. Opening it wakes a sleeping free service, like any visit.

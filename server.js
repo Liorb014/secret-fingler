@@ -12,6 +12,7 @@ const rooms = new Map(); // code -> {code, hostId, players:[{id,name,token}], ga
 
 const server = http.createServer((req, res) => {
   const pathname = req.url.split('?')[0];
+  if (pathname === '/api/stats' && req.method === 'GET') return sendStats(res);
   const file = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const full = path.join(__dirname, 'public', path.normalize(file));
   if (!full.startsWith(path.join(__dirname, 'public'))) return res.writeHead(403).end();
@@ -303,10 +304,26 @@ wss.on('connection', (ws) => {
 // Whenever the numbers change (looked at every 10 seconds), the log (Render's Logs) gets a line like
 // "[stats] rooms=2 players=9": the people connected right now and the rooms they are in.
 // Bots don't count, and the line never names a room or a player.
+// The same numbers are at /api/stats, for the owner's activity page (OilToFly's /live/), which any page may read.
+const startedAt = Date.now();
 let lastStats = 'rooms=0 players=0';
-setInterval(() => {
+let lastPlayerAt = null; // when someone was last seen connected; null since the server started
+function stats() {
   let open = 0, players = 0;
   for (const r of rooms.values()) { if (r.sockets.size) open++; players += r.sockets.size; }
+  if (players) lastPlayerAt = Date.now();
+  return { rooms: open, players };
+}
+function sendStats(res) {
+  const { rooms: open, players } = stats();
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  res.end(JSON.stringify({
+    game: 'Secret Fingler', rooms: open, players,
+    lastPlayerAt: lastPlayerAt && new Date(lastPlayerAt).toISOString(), startedAt: new Date(startedAt).toISOString(),
+  }));
+}
+setInterval(() => {
+  const { rooms: open, players } = stats();
   const now = `rooms=${open} players=${players}`;
   if (now !== lastStats) { lastStats = now; console.log(`[stats] ${now}`); }
 }, Number(process.env.STATS_EVERY_MS) || 10000).unref();
