@@ -17,8 +17,14 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3000);
 }
 
+// A random id for this tab (not a name, not the seat's token), so that the owner's entry history sees one visitor
+// and not one for every reconnect.
+const tabId = (() => {
+  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+  try { const id = sessionStorage.getItem('fingler-tab') || make(); sessionStorage.setItem('fingler-tab', id); return id; } catch { return make(); }
+})();
 function connect() {
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/?tab=' + tabId);
   ws.onopen = () => {
     const s = saved();
     const urlCode = new URLSearchParams(location.search).get('room');
