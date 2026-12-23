@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/sim.js && node test/stats.js && node test/wording.js"
+    "test": "node test/sim.js && node test/stats.js && node test/entries.js && node test/wording.js"
   },
   "keywords": [],
   "author": "",

@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const Bots = require('./bots');
+const { EntryLog } = require('./entries');
 const { Game, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_SETTINGS, cleanSettings } = require('./game');
 
 const PORT = process.env.PORT || 3000;
@@ -149,7 +150,9 @@ setInterval(() => {
     ws.isAlive = false; ws.ping();
   }
 }, 25000);
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  // A random id the page made for its tab, so that the entry history sees one visitor and not one for every reconnect.
+  ws.tab = /[?&]tab=([\w-]{8,64})(?:&|$)/.exec(req.url)?.[1] || crypto.randomUUID();
   ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
   let room = null, me = null;
   const err = (m) => send(ws, { type: 'error', message: m });
@@ -363,11 +366,26 @@ setInterval(() => {
   if (now !== lastStats) { lastStats = now; console.log(`[stats] ${now}`); }
 }, Number(process.env.STATS_EVERY_MS) || 10000).unref();
 
+// ---- When each entry started and how long it lasted ----
+// Sent to OilToFly, which keeps the history for the owner's activity page (see entries.js). Never a name or a room code.
+const entries = new EntryLog({ game: 'fingler', sendEveryMs: Number(process.env.STATS_EVERY_MS) || 10000 });
+entries.start(() => {
+  const players = [], now = Date.now();
+  for (const r of rooms.values()) for (const p of r.players) {
+    const ws = !p.bot && r.sockets.get(p.id);
+    if (ws) players.push({ key: ws.tab, seat: p, tab: ws.tab });
+  }
+  const tabs = [];
+  for (const c of wss.clients) if (c.readyState === c.OPEN && c.tab) tabs.push([c.tab, now]);
+  return { players, tabs };
+});
+
 // Render stops the old server when a new version deploys: warn everyone so they know why the room closed.
 process.on('SIGTERM', async () => {
+  const told = entries.stop({ carriedOn: !!kv, waitMs: 2000 });
   await Promise.all([...rooms.values()].map(saveNow)); // save everything first so the new server can pick it up
   for (const r of rooms.values()) for (const ws of r.sockets.values()) send(ws, { type: 'serverRestart', saved: !!kv });
-  setTimeout(() => process.exit(0), 500);
+  setTimeout(() => told.finally(() => process.exit(0)), 500); // the history gets 2 seconds at most
 });
 
 server.listen(PORT, () => console.log(`Secret Fingler running on http://localhost:${PORT}`));
