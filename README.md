@@ -46,12 +46,9 @@ Without `REDIS_URL` the game still works, but a restart closes all rooms.
 
 ## The loading page
 
-A free server sleeps after 15 minutes with nobody in, and the next visitor waits up to a minute. `loading/site/index.html` is what they see meanwhile, instead of the host's page: one file, in the game's look, in Hebrew and English. It asks `/api/health` every 2.5 seconds, opens the game by itself the moment it answers, and offers **Try again** after 75 seconds. It is shown in two places:
+A free server sleeps after 15 minutes with nobody in, and the next visitor waits up to a minute. `loading/site/index.html` is what they see meanwhile, instead of the host's page: one file, in the game's look, in Hebrew and English. It asks `/api/health` every 2.5 seconds, opens the game by itself the moment it answers, and offers **Try again** after 75 seconds. The service worker `loading/sw.js` (served as `/sw.js`) shows it at the game's own address, in every browser that has been in the game before. It steps in only when the server doesn't answer as the game: the game marks its answers with `X-Game`. A browser's first visit while the server sleeps still gets the host's page: nothing of ours is running then.
 
-- **At the game's own address**, by the service worker `loading/sw.js` (served as `/sw.js`), in every browser that has been in the game before. It steps in only when the server doesn't answer as the game: the game marks its answers with `X-Game`.
-- **At `https://play-secret-fingler.onrender.com`**, a free static site that is always up, so it also covers someone's first visit. It wakes the game and hands over to `https://secret-fingler.onrender.com`, with everything after the `?`. Invitations to a room lead there.
-
-A first visit straight to `https://secret-fingler.onrender.com` while it sleeps still gets the host's page: nothing of ours is running then.
+The same page also stands at `https://play-secret-fingler.onrender.com`, a free static site that opens the game. Nothing links there any more: everything happens at the game's own address.
 
 ## Activity
 
