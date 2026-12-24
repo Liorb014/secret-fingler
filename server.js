@@ -305,11 +305,11 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-// ---- How many are playing ----
-// Whenever the numbers change (looked at every 10 seconds), the log (Render's Logs) gets a line like
-// "[stats] rooms=2 players=9": the people connected right now and the rooms they are in.
-// Bots don't count, and the line never names a room or a player.
-// The same numbers, plus visitors not in a room yet, are at /api/stats, for the owner's activity page (game-leads.onrender.com), and only for the owner:
+// ---- Who is playing ----
+// Whenever it changes (looked at every 10 seconds), the log (Render's Logs), which only the owner can read, gets a line like
+// [stats] rooms=1 players=2 names=["Ann","Ben"]: the people connected right now, their names and the rooms they are in.
+// Bots don't count, and the line never has a room code. The names are for the log alone.
+// The same numbers without the names, plus visitors not in a room yet, are at /api/stats, for the owner's activity page (game-leads.onrender.com), and only for the owner:
 // the request must carry 'Authorization: Bearer <key>' with the key in STATS_KEY. Without STATS_KEY set, it's off (404).
 const startedAt = Date.now();
 let lastStats = 'rooms=0 players=0';
@@ -362,9 +362,14 @@ function sendStats(req, res) {
     lastPlayerAt: lastPlayerAt && new Date(lastPlayerAt).toISOString(), startedAt: new Date(startedAt).toISOString(),
   }));
 }
+// The names as a JSON list, 50 at most. Quotes in a name are escaped, and so is everything invisible (line breaks,
+// right-to-left marks), so no name can break the line or look like another part of it.
+const logNames = (names) => JSON.stringify(names.slice(0, 50)).replace(/(?! )[\p{C}\p{Z}]/gu, (c) =>
+  [...Array(c.length).keys()].map((i) => '\\u' + c.charCodeAt(i).toString(16).padStart(4, '0')).join(''));
 setInterval(() => {
   const { rooms: open, players } = stats();
-  const now = `rooms=${open} players=${players}`;
+  const names = [...rooms.values()].flatMap((r) => r.players.filter((p) => r.sockets.has(p.id)).map((p) => p.name)).sort();
+  const now = `rooms=${open} players=${players}${players ? ` names=${logNames(names)}` : ''}`;
   if (now !== lastStats) { lastStats = now; console.log(`[stats] ${now}`); }
 }, Number(process.env.STATS_EVERY_MS) || 10000).unref();
 
