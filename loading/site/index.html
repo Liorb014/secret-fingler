@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- The page players see while the server wakes up, instead of the host's own page. One file with everything in it, shown in two places:
+     1. At the game's own address, by its service worker (loading/sw.js), to every browser that has been in the game before.
+     2. As a small static site that is always up, for everybody: it wakes the game and then hands over to it.
+     README.md has the rest. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Secret Fingler</title>
+<meta name="description" content="Online hidden-role party game for 5 to 12 players">
+<meta property="og:title" content="Secret Fingler">
+<meta property="og:description" content="Online hidden-role party game for 5 to 12 players">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15131a">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d1a22'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-size='42'%3E%E2%98%9D%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing:border-box; margin:0 }
+  html, body { height:100% }
+  body { color:var(--ink); overflow:hidden; -webkit-tap-highlight-color:transparent }
+  main { position:relative; height:100%; --art:min(200px, 48vw, 27vh); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+         padding:max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); animation:in .5s .15s both }
+  @keyframes in { from { opacity:0 } }   /* a game that is awake opens before anything here is drawn */
+  .art { flex:none; direction:ltr }
+  h1 { margin:clamp(18px, 4.6vh, 40px) 0 clamp(10px, 2.6vh, 22px); font-weight:900; line-height:1.1; direction:ltr }
+  #line { font-size:clamp(18px, 2.6vh, 22px); font-weight:700; min-height:1.5em; transition:opacity .25s }
+  #bar { width:min(340px, 78vw); height:12px; margin:clamp(10px, 2.2vh, 18px) 0; padding:2px; border-radius:99px; background:var(--track); box-shadow:inset 0 0 0 1px var(--edge) }
+  #bar i { display:block; height:100%; width:0; min-width:8px; border-radius:99px; background:linear-gradient(var(--a), var(--b)); box-shadow:0 0 14px color-mix(in srgb, var(--b) 55%, transparent); transition:width .6s linear; position:relative; overflow:hidden }
+  #bar i::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); animation:shine 1.9s ease-in-out infinite }
+  @keyframes shine { from { transform:translateX(-100%) } to { transform:translateX(100%) } }
+  #note { max-width:22.5em; min-height:4.4em; font-size:15px; line-height:1.45; color:var(--dim); text-wrap:balance }
+  #again { font:inherit; font-size:17px; font-weight:700; min-height:48px; padding:0 26px; border:0; border-radius:12px; cursor:pointer; color:var(--on); background:linear-gradient(var(--a), var(--b)); visibility:hidden }
+  #again:focus-visible { outline:3px solid #fff; outline-offset:3px }
+  .late #again { visibility:visible }
+  a { color:var(--a) }
+  @media (max-height:480px) { main { --art:min(150px, 30vh) } h1 { margin:10px 0 4px; font-size:30px } #note { min-height:0; max-width:none } #again { min-height:40px; margin-top:6px } main:not(.late) #again { display:none } }
+  :root { --ink:#f1ece4; --dim:#a59eb0; --a:#ffe08a; --b:#e8b64c; --on:#1d1a22; --track:rgba(255,255,255,.1); --edge:#4a4453; font-family:system-ui,-apple-system,"Segoe UI",sans-serif }
+  body { background:radial-gradient(ellipse 75% 60% at 50% 38%, #2f2a38 0%, #1d1a22 60%, #15131a 100%) fixed #1d1a22 }
+  .art { position:relative; width:calc(var(--art) * 1.62); height:var(--art); display:grid; place-items:center; perspective:1000px }
+  .art::before { content:""; position:absolute; inset:0; border-radius:50%; border:calc(var(--art) * .05) solid #6b4423; background:radial-gradient(ellipse at center, #2f6b4a 0%, #173a28 100%); box-shadow:inset 0 0 30px rgba(0,0,0,.6), 0 8px 24px rgba(0,0,0,.5) }
+  .art::after { content:""; position:absolute; inset:calc(var(--art) * .015); border-radius:50%; border:1px solid rgba(255,255,255,.13); pointer-events:none }
+  .hand { position:relative; display:flex; gap:calc(var(--art) * .07) }
+  .card { width:calc(var(--art) * .29); height:calc(var(--art) * .4); position:relative; transform-style:preserve-3d; animation:flip 6.6s cubic-bezier(.5,0,.3,1) infinite; animation-delay:calc(var(--n) * .28s) }
+  .card span { position:absolute; inset:0; border-radius:calc(var(--art) * .045); border:calc(var(--art) * .014) solid #fff; display:grid; place-items:center; font-size:calc(var(--art) * .17); line-height:1; backface-visibility:hidden; -webkit-backface-visibility:hidden; box-shadow:0 6px 14px rgba(0,0,0,.45) }
+  .card .shut { background:repeating-linear-gradient(45deg, #2a2631 0 6px, #3a3542 6px 12px); border-color:#e8b64c; font-size:calc(var(--art) * .15) }
+  .card .L, .card .P { transform:rotateY(180deg) } .card .L { background:#3d8bd6 } .card .P { background:#d0493a }
+  @keyframes flip { 0%, 14% { transform:translateY(0) rotateY(0) } 20% { transform:translateY(-14%) rotateY(90deg) } 26%, 58% { transform:translateY(0) rotateY(180deg) } 64% { transform:translateY(-14%) rotateY(270deg) } 70%, 100% { transform:translateY(0) rotateY(360deg) } }
+  h1 { font-size:clamp(32px, 9.4vmin, 54px); letter-spacing:.5px } h1 span { color:#d0493a }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important } }
+</style>
+</head>
+<body>
+
+<main id="main">
+  <div class="art" aria-hidden="true"><div class="hand"><div class="card" style="--n:0"><span class="shut">☝️</span><span class="L">🕊️</span></div><div class="card" style="--n:1"><span class="shut">☝️</span><span class="P">🗡️</span></div><div class="card" style="--n:2"><span class="shut">☝️</span><span class="P">🗡️</span></div></div></div>
+  <h1>Secret <span>Fingler</span></h1>
+  <p id="line" role="status"></p>
+  <div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p id="note"></p>
+  <button id="again" type="button"></button>
+  <noscript><a href="https://secret-fingler.onrender.com/">Secret Fingler</a></noscript>
+</main>
+<script>
+"use strict";
+const HOME = "https://secret-fingler.onrender.com", HEALTH = "/api/health";
+const TEXT = {
+  he: {"lines":["מערבבים את הצווים…","עורכים את השולחן…","מחלקים תפקידים סודיים…","הפינגלר כבר מתחבא…"],"note":"המשחק נח כשאין שחקנים, ועכשיו הוא מתעורר. זה לוקח בדרך כלל עד דקה.","slow":"זה לוקח קצת יותר מהרגיל. ממשיכים לנסות, והמשחק ייפתח לבד.","off":"אין חיבור לאינטרנט. המשחק ייפתח לבד כשהחיבור יחזור.","ready":"מוכן, נכנסים!","again":"לנסות שוב"},
+  en: {"lines":["Shuffling the decrees…","Setting the table…","Dealing the secret roles…","The Fingler is already hiding…"],"note":"The game rests when nobody is playing, and it is waking up now. This usually takes up to a minute.","slow":"This is taking a little longer than usual. Still trying, and the game will open by itself.","off":"You're offline. The game will open by itself once you're connected again.","ready":"Ready, going in!","again":"Try again"},
+};
+const EVERY = 2500, GIVE_UP = 15000;  // ms: ask this often whether the game is up, and wait this long for one answer
+const USUAL = 20, LATE = 75;          // seconds: how fast the bar fills, and when to say that it takes longer than usual
+
+const $ = (id) => document.getElementById(id);
+const saved = (() => { try { return localStorage.getItem("fingler-lang"); } catch { return null; } })();
+const lang = saved === "he" || saved === "en" ? saved : /^(he|iw)/i.test(navigator.language) ? "he" : "en";
+const T = TEXT[lang];
+document.documentElement.lang = lang;
+document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
+
+// Shown by the service worker (the address is the game's own), or on the static site in front of the game?
+const inside = location.origin === HOME || !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+const began = Date.now();
+let ready = false, line = -1;
+
+function draw() {
+  const s = (Date.now() - began) / 1000, late = s > LATE, off = navigator.onLine === false;
+  const part = ready ? 100 : 94 * (1 - Math.exp(-s / USUAL));
+  $("bar").firstElementChild.style.width = part + "%";
+  $("bar").setAttribute("aria-valuenow", Math.round(part));
+  $("note").textContent = off ? T.off : late ? T.slow : T.note;
+  $("main").classList.toggle("late", (late || off) && !ready);
+  const n = ready ? -2 : Math.floor(s / 6) % T.lines.length;
+  if (n === line) return;
+  const first = line === -1, el = $("line");
+  line = n;
+  const say = () => { el.textContent = ready ? T.ready : T.lines[line]; el.style.opacity = 1; };
+  if (first || ready) return say();
+  el.style.opacity = 0;
+  setTimeout(say, 250);
+}
+
+// The address stays whole: what follows the ? (an invitation to a room) goes along into the game.
+function open() {
+  if (!inside) return location.replace(HOME + "/" + location.search + location.hash);
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage("open");
+  if (location.pathname === "/loading.html") location.replace("/" + location.search + location.hash);
+  else location.reload();
+}
+
+async function ask() {
+  if (ready) return;
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), GIVE_UP);
+  try {
+    const r = await fetch((inside ? "" : HOME) + HEALTH, { cache: "no-store", credentials: "omit", signal: stop.signal });
+    const up = r.ok && /json/.test(r.headers.get("content-type") || "") && (await r.json()).ok === true;
+    if (!up || ready) return;
+    ready = true;
+    draw();
+    setTimeout(open, Date.now() - began < 1200 ? 0 : 450);  // long enough to see the bar fill, and no wait for a game that was awake
+  } catch { /* still asleep, or no connection: the next one asks again */ } finally { clearTimeout(timer); }
+}
+
+$("again").textContent = T.again;
+$("again").onclick = () => location.reload();
+draw();
+setInterval(draw, 500);
+ask();
+setInterval(ask, EVERY);
+addEventListener("online", ask);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ask(); });
+// Back from the game to this page: some browsers bring it back as it was left, so start over.
+addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+</script>
+</body>
+</html>

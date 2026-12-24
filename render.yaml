@@ -11,6 +11,17 @@ services:
           type: keyvalue
           name: secret-fingler-rooms
           property: connectionString
+  # The loading page in front of the game (loading/): free, always up, and rebuilt only when it changes.
+  - type: web
+    name: play-secret-fingler
+    runtime: static
+    branch: main
+    rootDir: loading/site
+    staticPublishPath: .
+    buildCommand: echo "nothing to build"
+    buildFilter:
+      paths:
+        - loading/site/**
   # Keeps rooms and games alive while a new version is deployed.
   - type: keyvalue
     name: secret-fingler-rooms

@@ -36,12 +36,24 @@ Voice uses direct browser-to-browser audio (WebRTC) with public STUN servers. It
 - `server.js`: HTTP + WebSocket rooms, reconnect tokens, voice signalling
 - `entries.js`: the entry history for the owner's activity page
 - `public/`: browser client
+- `loading/`: the page shown while a sleeping server wakes up (`loading.js` serves it)
 
 ## Keeping games alive through updates
 
 `render.yaml` also creates a free Render Key Value instance and passes its address to the game as `REDIS_URL`.
 Every room (players, game, chat, settings) is saved there, so when a new version deploys, players are reconnected to the same room and game.
 Without `REDIS_URL` the game still works, but a restart closes all rooms.
+
+## The loading page
+
+A free server sleeps after 15 minutes with nobody in, and the next visitor waits up to a minute. `loading/site/index.html` is what they see meanwhile, instead of the host's page: one file, in the game's look, in Hebrew and English. It asks `/api/health` every 2.5 seconds, opens the game by itself the moment it answers, and offers **Try again** after 75 seconds. It is shown in two places:
+
+- **At the game's own address**, by the service worker `loading/sw.js` (served as `/sw.js`), in every browser that has been in the game before. It steps in only when the server doesn't answer as the game: the game marks its answers with `X-Game`.
+- **At `https://play-secret-fingler.onrender.com`**, a free static site that is always up, so it also covers someone's first visit. It wakes the game and hands over to `https://secret-fingler.onrender.com`, with everything after the `?`. Invitations to a room lead there.
+
+A first visit straight to `https://secret-fingler.onrender.com` while it sleeps still gets the host's page: nothing of ours is running then.
+
+## Activity
 
 **How many are playing:** whenever the number changes (looked at every 10 seconds), the server writes a line like `[stats] rooms=2 players=9` to its log (Render's **Logs**): the people connected right now and the rooms they are in. Bots don't count, and the line never names a room or a player.
 

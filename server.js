@@ -6,12 +6,14 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const Bots = require('./bots');
 const { EntryLog } = require('./entries');
+const { serveLoading } = require('./loading.js');
 const { Game, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_SETTINGS, cleanSettings } = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const rooms = new Map(); // code -> {code, hostId, players:[{id,name,token}], game, sockets: Map(id->ws)}
 
 const server = http.createServer((req, res) => {
+  if (serveLoading(req, res)) return;
   const pathname = req.url.split('?')[0];
   if (pathname === '/api/stats' && (req.method === 'GET' || req.method === 'OPTIONS')) return sendStats(req, res);
   const file = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');

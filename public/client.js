@@ -11,6 +11,11 @@ const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt
 
 function avatarStyle(id) { return avatars[id] ? `style="background-image:url('${avatars[id]}')"` : ''; }
 
+// Invitations go to the small page that is always up and opens the game behind it (loading/), so that a friend who opens
+// one while the server sleeps gets our loading page too. Any other address invites to itself.
+const DOORS = { 'secret-fingler.onrender.com': 'https://play-secret-fingler.onrender.com' };
+const roomLink = () => (DOORS[location.host] || location.origin) + '/?room=' + state.code;
+
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.style.display = 'block';
@@ -220,7 +225,7 @@ function settingsHtml(editable) {
 
 function renderLobby() {
   const isHost = state.you === state.host;
-  const link = location.origin + '/?room=' + state.code;
+  const link = roomLink();
   const n = state.lobby.length, loyal = Math.floor(n / 2) + 1;
   app.innerHTML = `<div class="lobby">
     <div class="panel">
@@ -519,7 +524,7 @@ function openMenu() {
   m.querySelector('#mHelp').onclick = () => { closeMenu(); openHelp(); };
   if (!inRoom) return;
   m.querySelector('#mVol').onclick = () => { closeMenu(); Voice.openMixer(); };
-  m.querySelector('#mLink').onclick = () => { navigator.clipboard?.writeText(location.origin + '/?room=' + state.code); toast('Room link copied'); };
+  m.querySelector('#mLink').onclick = () => { navigator.clipboard?.writeText(roomLink()); toast('Room link copied'); };
   m.querySelector('#mLeave').onclick = () => {
     if (!confirm(inGame ? 'Leave this game? A bot will take over your seat.' : 'Leave this room?')) return;
     closeMenu(); send({ type: 'leave' });

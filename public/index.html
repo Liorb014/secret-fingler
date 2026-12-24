@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Secret Fingler</title>
 <link rel="stylesheet" href="style.css">
+<script>
+  // Keeps the loading page in the browser, to show while a sleeping server wakes up (loading/).
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+</script>
 </head>
 <body>
 <header><h1>☝️ Secret <span>Fingler</span></h1><div class="hdr-right"><div id="roomInfo"></div><button class="icon lang" id="langBtn" title="עברית">עב</button><button class="icon gear" id="menuBtn" title="Settings">⚙️</button></div></header>
