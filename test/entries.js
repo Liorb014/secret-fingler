@@ -48,6 +48,7 @@ async function tracker(url) {
   await log.send();
   assert.deepStrictEqual(short('player'), [[0, 170, false], [60, 1, false], [500, 0, true]]);
   assert.deepStrictEqual(short('visitor'), [[0, 61, false]]);
+  assert.ok([...rows.values()].every((r) => !('name' in r))); // nobody said a name here
 
   // The next server goes on with the entry that came along with the seat.
   const next = new EntryLog({ game: 'fingler', url, headers: () => ({}) });
@@ -72,6 +73,15 @@ async function tracker(url) {
   assert.strictEqual(await log.send(), true);
   console.log = quiet;
   assert.ok(of('player').some((r) => r.start === 700000));
+  rows.clear(); bodies = '';
+
+  // A name goes along for the owner's notification, never into the seat that is saved with the room.
+  const named = {};
+  log.update([{ key: 1, seat: named, name: 'דנה' }, { key: 2, seat: {}, name: 'half \ud83d' }], [['looks2', 800000]], 800000);
+  await log.send();
+  assert.deepStrictEqual([...rows.values()].filter((r) => r.inside).map((r) => [r.kind, r.name]),
+    [['player', 'דנה'], ['player', 'half \ufffd'], ['visitor', undefined]]);
+  assert.ok(!JSON.stringify(named).includes('דנה'));
   rows.clear(); bodies = '';
 }
 
@@ -104,7 +114,8 @@ async function realServer(url) {
     assert.ok(of('player')[0].end > of('player')[0].start);
     assert.strictEqual(of('visitor').length, 1);
     assert.deepStrictEqual([...rows.values()].map((r) => r.game), ['fingler', 'fingler']);
-    for (const secret of ['EntryAnn', code, token, 'tab-of-a-player', 'tab-only-looking']) assert.ok(!bodies.includes(secret), secret);
+    assert.deepStrictEqual([...rows.values()].map((r) => r.name).filter(Boolean), ['EntryAnn']); // for the owner's notification
+    for (const secret of [code, token, 'tab-of-a-player', 'tab-only-looking']) assert.ok(!bodies.includes(secret), secret);
     looks.ws.terminate(); again.ws.terminate();
   } finally {
     proc.kill('SIGKILL');
