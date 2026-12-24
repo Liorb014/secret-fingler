@@ -309,7 +309,7 @@ wss.on('connection', (ws, req) => {
 // Whenever the numbers change (looked at every 10 seconds), the log (Render's Logs) gets a line like
 // "[stats] rooms=2 players=9": the people connected right now and the rooms they are in.
 // Bots don't count, and the line never names a room or a player.
-// The same numbers, plus visitors not in a room yet, are at /api/stats, for the owner's activity page (OilToFly's /live/), and only for the owner:
+// The same numbers, plus visitors not in a room yet, are at /api/stats, for the owner's activity page (game-leads.onrender.com), and only for the owner:
 // the request must carry 'Authorization: Bearer <key>' with the key in STATS_KEY. Without STATS_KEY set, it's off (404).
 const startedAt = Date.now();
 let lastStats = 'rooms=0 players=0';
