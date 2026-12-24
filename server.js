@@ -374,13 +374,14 @@ setInterval(() => {
 }, Number(process.env.STATS_EVERY_MS) || 10000).unref();
 
 // ---- When each entry started and how long it lasted ----
-// Sent to OilToFly, which keeps the history for the owner's activity page (see entries.js). Never a name or a room code.
+// Sent to OilToFly, which keeps the history for the owner's activity page (see entries.js). Never a room code, and the
+// name is only for the notification on the owner's phone.
 const entries = new EntryLog({ game: 'fingler', sendEveryMs: Number(process.env.STATS_EVERY_MS) || 10000 });
 entries.start(() => {
   const players = [], now = Date.now();
   for (const r of rooms.values()) for (const p of r.players) {
     const ws = !p.bot && r.sockets.get(p.id);
-    if (ws) players.push({ key: ws.tab, seat: p, tab: ws.tab });
+    if (ws) players.push({ key: ws.tab, seat: p, tab: ws.tab, name: p.name });
   }
   const tabs = [];
   for (const c of wss.clients) if (c.readyState === c.OPEN && c.tab) tabs.push([c.tab, now]);
