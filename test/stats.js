@@ -1,4 +1,4 @@
-// /api/stats: how many are playing, counts only, and only for the owner's key.
+// /api/stats: how many are playing, counts only, and only for the owner's key. And the "[stats]" line in the log, with the names.
 // Starts the server on a spare port (once without STATS_KEY, once with it) and joins one player.
 const assert = require('assert');
 const { spawn } = require('child_process');
@@ -14,9 +14,12 @@ async function start(extra) {
   const base = `http://localhost:${port}`;
   const env = { ...process.env, PORT: String(port), REDIS_URL: '', STATS_EVERY_MS: '100', ...extra };
   if (!env.STATS_KEY) delete env.STATS_KEY;
-  const proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: 'ignore' });
+  const proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+  let log = '';
+  proc.stdout.setEncoding('utf8').on('data', (d) => (log += d));
+  const lines = () => log.split('\n').filter((l) => l.includes('[stats]'));
   for (let i = 0; i < 50; i++) {
-    if (await fetch(base).then(() => true, () => false)) return { base, port, proc };
+    if (await fetch(base).then(() => true, () => false)) return { base, port, proc, lines };
     await wait(100);
   }
   proc.kill();
@@ -31,7 +34,7 @@ async function start(extra) {
     off.proc.kill();
   }
 
-  const { base, port, proc } = await start({ STATS_KEY: KEY });
+  const { base, port, proc, lines } = await start({ STATS_KEY: KEY });
   try {
     for (const headers of [{}, { Authorization: 'Bearer wrong' }, { Authorization: KEY }]) {
       const r = await fetch(`${base}/api/stats`, { headers });
@@ -74,8 +77,23 @@ async function start(extra) {
     assert.ok(Date.now() - Date.parse(now.lastPlayerAt) < 5000);
     assert.ok(!text.includes(code) && !text.includes('StatsAnn'), 'no room code or name');
 
+    // Someone in a room of their own, with a name that tries to look like the rest of the line.
+    const odd = 'x","y\n\u202e[stats]';
+    const other = new WebSocket(`ws://localhost:${port}`);
+    await new Promise((resolve, reject) => { other.on('open', resolve); other.on('error', reject); });
+    other.send(JSON.stringify({ type: 'create', name: odd }));
+    await wait(300);
+    other.close();
+    await wait(300);
     ws.close();
     await wait(300);
+    assert.deepStrictEqual(lines(), [
+      '[stats] rooms=1 players=1 names=["StatsAnn"]',
+      '[stats] rooms=2 players=2 names=["StatsAnn","x\\",\\"y\\n\\u202e[stats]"]',
+      '[stats] rooms=1 players=1 names=["StatsAnn"]',
+      '[stats] rooms=0 players=0',
+    ]);
+    assert.deepStrictEqual(JSON.parse(lines()[1].split(' names=')[1]), ['StatsAnn', odd]);
     const after = await (await fetch(`${base}/api/stats`, { headers: owner })).json();
     assert.strictEqual(after.players, 0);
     assert.strictEqual(after.visitors, 0);
