@@ -2,6 +2,8 @@
 
 An online hidden-role party game for 5 to 12 players (the host can raise the limit up to 20). Loyalists try to pass Loyal decrees; the Fascists and their secret leader, the Fingler, try to seize power. Play in the browser on phones or computers, with built-in group voice chat.
 
+More of my projects are in [my portfolio](https://liorb014.github.io/).
+
 ## Run it
 
 ```
